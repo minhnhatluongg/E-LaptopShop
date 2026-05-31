@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace E_LaptopShop.Infra.Repositories
 {
-    public class BrandRepository : BaseRepository<Brand>, IBrandRepositoy
+    public class BrandRepository : BaseRepository<Brand>, IBrandRepository
     {
 
         public BrandRepository(

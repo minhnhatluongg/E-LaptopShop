@@ -19,6 +19,7 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
         private readonly IUserRepository             _userRepository;
         private readonly IInventoryService           _inventoryService;
         private readonly ICouponService              _couponService;
+        private readonly IWalletService              _walletService;
         private readonly IMapper                     _mapper;
         private readonly ILogger<CreateOrderCommandHandler> _logger;
 
@@ -31,6 +32,7 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             IUserRepository userRepository,
             IInventoryService inventoryService,
             ICouponService couponService,
+            IWalletService walletService,
             IMapper mapper,
             ILogger<CreateOrderCommandHandler> logger)
         {
@@ -42,6 +44,7 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             _userRepository      = userRepository;
             _inventoryService    = inventoryService;
             _couponService       = couponService;
+            _walletService       = walletService;
             _mapper              = mapper;
             _logger              = logger;
         }
@@ -98,6 +101,18 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             var totalAmount   = afterDiscount + taxAmount + shippingFee;
             var orderNumber   = GenerateOrderNumber();
 
+            // 4b. Validate wallet balance TRƯỚC khi tạo order (tránh tạo order rồi fail payment)
+            var isWalletPayment = request.PaymentMethod.Trim().ToLower() == "wallet";
+            if (isWalletPayment)
+            {
+                var wallet = await _walletService.GetMyWalletAsync(request.UserId, cancellationToken);
+                if (wallet.Balance < totalAmount)
+                    throw new InvalidOperationException(
+                        $"Số dư ví ({wallet.Balance:N0}đ) không đủ để thanh toán đơn hàng ({totalAmount:N0}đ).");
+                _logger.LogInformation("[Order] Wallet pre-check passed UserId={UserId} Balance={Balance} Required={Required}",
+                    request.UserId, wallet.Balance, totalAmount);
+            }
+
             // 5. Persist order
             var order = new Order
             {
@@ -123,6 +138,30 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             order = await _orderRepository.CreateAsync(order, cancellationToken);
             _logger.LogInformation("[Order] Created #{OrderNumber} UserId={UserId} Total={Total}",
                 orderNumber, request.UserId, totalAmount);
+
+            // 5a. Wallet payment — deduct ngay sau khi order được tạo
+            if (isWalletPayment)
+            {
+                try
+                {
+                    await _walletService.PayAsync(request.UserId, totalAmount, order.Id, cancellationToken);
+                    order.IsPaid    = true;
+                    order.UpdatedAt = DateTime.UtcNow;
+                    await _orderRepository.UpdateAsync(order, cancellationToken);
+                    _logger.LogInformation("[Order] Wallet paid #{OrderNumber} Amount={Amount}",
+                        orderNumber, totalAmount);
+                }
+                catch (Exception ex)
+                {
+                    // Rollback: cancel order vừa tạo để tránh phantom order
+                    _logger.LogError(ex, "[Order] Wallet payment failed for #{OrderNumber} — cancelling order", orderNumber);
+                    order.Status    = OrderStatus.Cancelled.ToString();
+                    order.Notes     = $"Thanh toán ví thất bại: {ex.Message}";
+                    order.UpdatedAt = DateTime.UtcNow;
+                    await _orderRepository.UpdateAsync(order, cancellationToken);
+                    throw new InvalidOperationException($"Thanh toán ví thất bại: {ex.Message}");
+                }
+            }
 
             // 6. Persist order items + Deduct inventory (Optimistic Locking)
             var deductFailed = new List<string>();

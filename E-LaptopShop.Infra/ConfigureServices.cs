@@ -24,6 +24,9 @@ namespace E_LaptopShop.Infra
                     configuration.GetConnectionString("DefaultConnection"),
                     b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
 
+            // Alias DbContext → ApplicationDbContext (dùng bởi BulkJobProcessor qua IServiceScopeFactory)
+            services.AddScoped<DbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+
             // Register Repositories
             services.AddScoped<IProductRepository, ProductRepository>();
             services.AddScoped<ICategoryRepository, CategoryRepository>();
@@ -43,7 +46,7 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IUserAddressRepository,UserAddressRepository>();
             services.AddScoped<IRoleLookup, RoleLookupRepository>();
             services.AddScoped<ISlugGenerator, SlugGenerator>();
-            services.AddScoped<IBrandRepositoy, BrandRepository>();
+            services.AddScoped<IBrandRepository, BrandRepository>();
             services.AddScoped<ICouponRepository, CouponRepository>();
             services.AddScoped<IUserWalletRepository, UserWalletRepository>();
             services.AddScoped<IWalletTransactionRepository, WalletTransactionRepository>();
@@ -54,6 +57,15 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IProductReviewRepository, ProductReviewRepository>();
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.ILoyaltyService,
                                 E_LaptopShop.Infra.Services.LoyaltyService>();
+
+            services.AddScoped<IOrderHistoryRepository, OrderHistoryRepository>();
+            services.AddScoped<IReturnRequestRepository, ReturnRequestRepository>();
+            services.AddScoped<IShowroomRepository, ShowroomRepository>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IShowroomService,
+                                E_LaptopShop.Application.Services.Implementations.ShowroomService>();
+            services.AddScoped<IWarrantyCertificateRepository, WarrantyCertificateRepository>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IWarrantyService,
+                                E_LaptopShop.Application.Services.Implementations.WarrantyService>();
 
             return services;
         }

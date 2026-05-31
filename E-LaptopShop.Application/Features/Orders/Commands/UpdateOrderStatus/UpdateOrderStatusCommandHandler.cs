@@ -4,6 +4,7 @@ using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Enums;
 using E_LaptopShop.Domain.Repositories;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,21 +13,36 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
 {
     public class UpdateOrderStatusCommandHandler : IRequestHandler<UpdateOrderStatusCommand, OrderDto>
     {
-        private readonly IOrderRepository _orderRepository;
-        private readonly IOrderItemRepository _orderItemRepository;
-        private readonly IMapper _mapper;
-        private readonly ILoyaltyService _loyaltyService;
+        private readonly IOrderRepository        _orderRepository;
+        private readonly IOrderItemRepository    _orderItemRepository;
+        private readonly IOrderHistoryRepository _historyRepository;
+        private readonly IInventoryService       _inventoryService;
+        private readonly IWalletService          _walletService;
+        private readonly ILoyaltyService         _loyaltyService;
+        private readonly IWarrantyService        _warrantyService;
+        private readonly IMapper                 _mapper;
+        private readonly ILogger<UpdateOrderStatusCommandHandler> _logger;
 
         public UpdateOrderStatusCommandHandler(
             IOrderRepository orderRepository,
             IOrderItemRepository orderItemRepository,
+            IOrderHistoryRepository historyRepository,
+            IInventoryService inventoryService,
+            IWalletService walletService,
+            ILoyaltyService loyaltyService,
+            IWarrantyService warrantyService,
             IMapper mapper,
-            ILoyaltyService loyaltyService)
+            ILogger<UpdateOrderStatusCommandHandler> logger)
         {
-            _orderRepository = orderRepository;
+            _orderRepository     = orderRepository;
             _orderItemRepository = orderItemRepository;
-            _mapper = mapper;
-            _loyaltyService = loyaltyService;
+            _historyRepository   = historyRepository;
+            _inventoryService    = inventoryService;
+            _walletService       = walletService;
+            _loyaltyService      = loyaltyService;
+            _warrantyService     = warrantyService;
+            _mapper              = mapper;
+            _logger              = logger;
         }
 
         public async Task<OrderDto> Handle(UpdateOrderStatusCommand request, CancellationToken cancellationToken)
@@ -39,12 +55,23 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
             }
 
             var currentStatus = Enum.Parse<OrderStatus>(order.Status);
-            
+
             // Validate status transition
             ValidateStatusTransition(currentStatus, request.Status);
 
             // Cập nhật order status
             order = await _orderRepository.UpdateStatusAsync(request.OrderId, request.Status, request.UpdatedBy, cancellationToken);
+
+            // Ghi OrderHistory — audit trail mỗi lần đổi status
+            await _historyRepository.AddAsync(new Domain.Entities.OrderHistory
+            {
+                OrderId   = request.OrderId,
+                OldStatus = currentStatus.ToString(),
+                NewStatus = request.Status.ToString(),
+                ChangedAt = DateTime.UtcNow,
+                ChangedBy = request.UpdatedBy,
+                Notes     = request.Notes,
+            }, cancellationToken);
 
             // Cập nhật additional fields dựa trên status
             await UpdateAdditionalFields(order, request, cancellationToken);
@@ -86,24 +113,46 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
 
         private async Task UpdateAdditionalFields(Domain.Entities.Order order, UpdateOrderStatusCommand request, CancellationToken cancellationToken)
         {
+            var dirty = false;
+
             switch (request.Status)
             {
                 case OrderStatus.Shipped:
-                    // TODO: Update tracking number and estimated delivery
+                    if (!string.IsNullOrWhiteSpace(request.TrackingNumber))
+                    {
+                        order.Notes = string.IsNullOrEmpty(order.Notes)
+                            ? $"Tracking: {request.TrackingNumber}"
+                            : $"{order.Notes}\nTracking: {request.TrackingNumber}";
+                        if (request.EstimatedDelivery.HasValue)
+                            order.Notes += $" | Dự kiến giao: {request.EstimatedDelivery:dd/MM/yyyy}";
+                        dirty = true;
+                    }
                     break;
+
                 case OrderStatus.Delivered:
-                    // TODO: Update delivery date
+                    order.UpdatedAt = DateTime.UtcNow;
+                    dirty = true;
                     break;
+
                 case OrderStatus.Cancelled:
-                    // TODO: Update cancel reason
+                    if (!string.IsNullOrWhiteSpace(request.CancelReason))
+                    {
+                        order.Notes = string.IsNullOrEmpty(order.Notes)
+                            ? $"Lý do hủy: {request.CancelReason}"
+                            : $"{order.Notes}\nLý do hủy: {request.CancelReason}";
+                        dirty = true;
+                    }
                     break;
             }
 
-            if (!string.IsNullOrEmpty(request.Notes))
+            if (!string.IsNullOrEmpty(request.Notes) && request.Status != OrderStatus.Shipped && request.Status != OrderStatus.Cancelled)
             {
                 order.Notes = request.Notes;
-                await _orderRepository.UpdateAsync(order, cancellationToken);
+                dirty = true;
             }
+
+            if (dirty)
+                await _orderRepository.UpdateAsync(order, cancellationToken);
         }
 
         private async Task UpdateOrderItemsStatus(int orderId, OrderStatus orderStatus, CancellationToken cancellationToken)
@@ -159,25 +208,70 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
 
         private async Task HandleOrderCancelled(Domain.Entities.Order order, CancellationToken cancellationToken)
         {
-            // TODO:
-            // - Hoàn lại inventory
-            // - Xử lý refund nếu đã thanh toán
-            // - Gửi email thông báo hủy
+            // Hoàn kho cho từng item
+            var items = await _orderItemRepository.GetByOrderIdAsync(order.Id, cancellationToken);
+            foreach (var item in items)
+            {
+                var (ok, newStock, msg) = await _inventoryService.AddStockAsync(
+                    item.ProductId,
+                    item.Quantity,
+                    order.Id,
+                    $"Hoàn kho — Admin hủy đơn #{order.OrderNumber}",
+                    cancellationToken);
+
+                if (ok)
+                    _logger.LogInformation("[UpdateStatus] Restored stock ProductId={ProductId} Qty={Qty} NewStock={Stock}",
+                        item.ProductId, item.Quantity, newStock);
+                else
+                    _logger.LogWarning("[UpdateStatus] Restore stock failed ProductId={ProductId}: {Msg}",
+                        item.ProductId, msg);
+            }
+
+            // Hoàn tiền ví nếu đã thanh toán qua ví
+            var isWalletPayment = order.PaymentMethod?.Trim().ToLower() == "wallet";
+            if (isWalletPayment && order.IsPaid && order.UserId != null)
+            {
+                try
+                {
+                    await _walletService.RefundAsync(
+                        order.UserId.Value,
+                        order.TotalAmount,
+                        order.Id,
+                        $"Hoàn tiền đơn hàng #{order.OrderNumber}",
+                        cancellationToken);
+
+                    _logger.LogInformation("[UpdateStatus] Refunded {Amount}đ to UserId={UserId} for Order#{OrderId}",
+                        order.TotalAmount, order.UserId, order.Id);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "[UpdateStatus] Wallet refund failed for Order#{OrderId} — manual intervention required",
+                        order.Id);
+                }
+            }
         }
 
         private async Task HandleOrderDelivered(Domain.Entities.Order order, CancellationToken cancellationToken)
         {
-            // Award điểm + cập nhật tier + cấp coupon WELCOME10 nếu là đơn đầu tiên.
-            // LoyaltyService idempotent — gọi nhiều lần cùng order chỉ award 1 lần.
+            // 1. Award điểm loyalty — idempotent
             try
             {
                 await _loyaltyService.AwardForDeliveredOrderAsync(order.Id, cancellationToken);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                // Không chặn flow update status nếu loyalty fail
+                _logger.LogError(ex, "[Delivered] Loyalty award failed for Order#{OrderId}", order.Id);
             }
-            // TODO: gửi email delivered, tạo notification giao hàng
+
+            // 2. Sinh phiếu bảo hành cho từng item — idempotent
+            try
+            {
+                await _warrantyService.GenerateForOrderAsync(order.Id, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Delivered] Warranty generation failed for Order#{OrderId}", order.Id);
+            }
         }
     }
 }

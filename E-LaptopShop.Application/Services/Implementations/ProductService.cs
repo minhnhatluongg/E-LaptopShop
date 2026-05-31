@@ -26,13 +26,13 @@ namespace E_LaptopShop.Application.Services.Implementations
         private readonly IProductRepository _productRepository;
         private readonly ICategoryRepository _categoryRepository;
         private readonly ISlugGenerator _slugGenerator;
-        private readonly IBrandRepositoy _brandRepositoy;
+        private readonly IBrandRepository _brandRepositoy;
         public ProductService(
             IProductRepository productRepository,
             ICategoryRepository categoryRepository,
             IMapper mapper,
             ISlugGenerator slugGenerator,
-            IBrandRepositoy brandRepository,
+            IBrandRepository brandRepository,
             ILogger<ProductService> logger) : base(mapper, logger)
         {
             _productRepository = productRepository;

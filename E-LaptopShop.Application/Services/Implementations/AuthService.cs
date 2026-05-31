@@ -105,7 +105,7 @@ namespace E_LaptopShop.Application.Services.Implementations
                     Id = user.Id,
                     Email = user.Email,
                     FullName = user.FullName,
-                    Role = await _customerRoleName.Value,
+                    Role = user.Role?.Name ?? await _customerRoleName.Value,
                     EmailConfirmed = user.EmailConfirmed,
                     AvatarUrl = user.AvatarUrl
                 }

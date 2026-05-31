@@ -16,10 +16,10 @@ namespace E_LaptopShop.Application.Services.Implementations
 {
     public class BrandService : BaseService<Brand, BrandDto, CreateBrandRequestDto, UpdateBrandRequestDto, BrandQueryParams>, IBrandService
     {
-        private readonly IBrandRepositoy _brandRepository;
+        private readonly IBrandRepository _brandRepository;
         private readonly ISlugGenerator _slugGenerator;
         public BrandService(
-            IBrandRepositoy brandRepository,
+            IBrandRepository brandRepository,
             IMapper mapper,
             ISlugGenerator slugGenerator,
             ILogger<BrandService> logger) : base(mapper, logger)

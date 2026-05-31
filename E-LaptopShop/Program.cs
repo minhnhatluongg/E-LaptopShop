@@ -178,7 +178,7 @@ builder.Services.AddCors(options =>
     // Policy dùng cho REST API thông thường (không cần credentials)
     options.AddPolicy("AllowAll",
         builder => builder
-            .AllowAnyOrigin()
+            .WithOrigins("http://localhost:5173", "https://localhost:5173")
             .AllowAnyMethod()
             .AllowAnyHeader());
 

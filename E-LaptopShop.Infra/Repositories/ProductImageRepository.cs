@@ -252,23 +252,13 @@ namespace E_LaptopShop.Infra.Repositories
             }
         }
 
-        public async Task<ProductImage> GetMainImageByProductIdAsync(int productId, CancellationToken cancellationToken)
+        public async Task<ProductImage?> GetMainImageByProductIdAsync(int productId, CancellationToken cancellationToken)
         {
-            try
-            {
-                if(productId <= 0)
-                    throw new ArgumentOutOfRangeException(nameof(productId), "Product ID must be greater than zero.");
-                var mainImage = await _context.ProductImages
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(x => x.ProductId == productId && x.IsMain, cancellationToken);
-                if (mainImage == null)
-                    throw new KeyNotFoundException($"No main product image found for product ID {productId}.");
-                return mainImage;
-            }
-            catch (Exception ex)
-            {
-                throw new InvalidOperationException("Error retrieving main product image by product ID", ex);
-            }
+            if (productId <= 0)
+                throw new ArgumentOutOfRangeException(nameof(productId), "Product ID must be greater than zero.");
+            return await _context.ProductImages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.ProductId == productId && x.IsMain, cancellationToken);
         }
 
         public async Task<ProductImage> SetMainImageAsync(int id, CancellationToken cancellationToken)

@@ -216,19 +216,33 @@ namespace E_LaptopShop.Infra.Repositories
             }
         }
 
-        public Task IncrementLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default)
+        public async Task IncrementLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            var user = await _appContext.Users.FindAsync(new object[] { userId }, cancellationToken);
+            if (user == null) return;
+            user.LoginAttempts++;
+            user.UpdatedAt = DateTime.UtcNow;
+            await _appContext.SaveChangesAsync(cancellationToken);
         }
 
-        public Task ResetLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default)
+        public async Task ResetLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            var user = await _appContext.Users.FindAsync(new object[] { userId }, cancellationToken);
+            if (user == null) return;
+            user.LoginAttempts = 0;
+            user.IsLocked      = false;
+            user.LockedUntil   = null;
+            user.UpdatedAt     = DateTime.UtcNow;
+            await _appContext.SaveChangesAsync(cancellationToken);
         }
 
-        public Task UpdateLastLoginAsync(int userId, CancellationToken cancellationToken = default)
+        public async Task UpdateLastLoginAsync(int userId, CancellationToken cancellationToken = default)
         {
-            throw new NotImplementedException();
+            var user = await _appContext.Users.FindAsync(new object[] { userId }, cancellationToken);
+            if (user == null) return;
+            user.LastLoginAt = DateTime.UtcNow;
+            user.UpdatedAt   = DateTime.UtcNow;
+            await _appContext.SaveChangesAsync(cancellationToken);
         }
 
 

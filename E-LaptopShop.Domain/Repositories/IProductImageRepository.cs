@@ -18,7 +18,7 @@ namespace E_LaptopShop.Domain.Repositories
         Task<IEnumerable<ProductImage>> GetImagesByProductIdAsync(int productId, CancellationToken cancellationToken);
         Task<ProductImage> ChangeActive (int id, bool isActive, CancellationToken cancellationToken);
         Task<ProductImage> SetMainImageAsync(int id, CancellationToken cancellationToken);
-        Task<ProductImage> GetMainImageByProductIdAsync(int productId, CancellationToken cancellationToken);
+        Task<ProductImage?> GetMainImageByProductIdAsync(int productId, CancellationToken cancellationToken);
         Task<bool> UpdateDisplayOrderAsync(Dictionary<int, int> imageIdToOrderMap, CancellationToken cancellationToken);
         Task<int> CountByProductIdAsync(int productId, CancellationToken cancellationToken);
 

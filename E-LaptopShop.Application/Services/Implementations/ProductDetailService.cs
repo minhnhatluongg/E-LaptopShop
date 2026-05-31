@@ -19,7 +19,7 @@ namespace E_LaptopShop.Application.Services.Implementations
         private readonly IProductCommentRepository _commentRepo;
         private readonly IProductReviewRepository _reviewRepo;
         private readonly IUserRepository _userRepo;
-        private readonly IBrandRepositoy _brandRepo;
+        private readonly IBrandRepository _brandRepo;
 
         public ProductDetailService(
             IProductRepository productRepo,
@@ -28,7 +28,7 @@ namespace E_LaptopShop.Application.Services.Implementations
             IProductCommentRepository commentRepo,
             IProductReviewRepository reviewRepo,
             IUserRepository userRepo,
-            IBrandRepositoy brandRepo)
+            IBrandRepository brandRepo)
         {
             _productRepo = productRepo;
             _specRepo = specRepo;
