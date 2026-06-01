@@ -3,7 +3,7 @@ using MediatR;
 
 namespace E_LaptopShop.Application.Features.Auth.Commands.Register
 {
-    public class RegisterCommand : IRequest<AuthResponseDto>
+    public class RegisterCommand : IRequest<RegisterResponseDto>
     {
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;

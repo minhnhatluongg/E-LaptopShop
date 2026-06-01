@@ -24,7 +24,7 @@ namespace E_LaptopShop.Domain.Entities
 
         public string StorageType { get; set; } = "local";
 
-        public DateTime UploadedAt { get; set; } = DateTime.Now;
+        public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
 
         public string? UploadedBy { get; set; }
 

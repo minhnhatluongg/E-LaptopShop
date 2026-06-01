@@ -18,8 +18,8 @@ public partial class ProductImage
     public int DisplayOrder { get; set; } = 0;
     public string? AltText { get; set; }
     public string? Title { get; set; }
-    public DateTime CreatedAt { get; set; } = DateTime.Now;
-    public DateTime UploadedAt { get; set; } = DateTime.Now;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     public bool IsActive { get; set; } = true;
 
     public string? CreatedBy { get; set; }

@@ -91,16 +91,23 @@ namespace E_LaptopShop.Infra.Services
             loyalty.UpdatedAt      = DateTime.UtcNow;
 
             // Re-evaluate tier (chỉ tăng, không giảm)
+            var oldTierId = loyalty.TierId;
             var newTier = await _db.LoyaltyTiers
                 .Where(t => t.IsActive && t.MinSpend <= loyalty.LifetimeSpend)
                 .OrderByDescending(t => t.MinSpend)
                 .FirstOrDefaultAsync(ct);
+            LoyaltyTier? oldTierForNotify = null;
+            bool tierUpgraded = false;
             if (newTier != null && newTier.Id != loyalty.TierId)
             {
+                oldTierForNotify = await _db.LoyaltyTiers
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == oldTierId, ct);
                 _logger.LogInformation(
-                    "[Loyalty] User {UserId} thăng hạng: TierId {Old} → {New} (LifetimeSpend={Spend})",
-                    userId, loyalty.TierId, newTier.Id, loyalty.LifetimeSpend);
+                    "[Loyalty] User {UserId} thăng hạng: {Old} → {New} (LifetimeSpend={Spend})",
+                    userId, oldTierForNotify?.Name, newTier.Name, loyalty.LifetimeSpend);
                 loyalty.TierId = newTier.Id;
+                tierUpgraded = true;
             }
 
             // Log giao dịch điểm
@@ -113,6 +120,31 @@ namespace E_LaptopShop.Infra.Services
                 CreatedAt = DateTime.UtcNow,
             });
 
+            // Notify: thăng hạng
+            if (tierUpgraded && newTier != null)
+            {
+                _db.Notifications.Add(new Notification
+                {
+                    UserId    = userId,
+                    Title     = $"🎉 Chúc mừng! Bạn đã lên hạng {newTier.Name}",
+                    Body      = BuildTierUpgradeMessage(oldTierForNotify, newTier, loyalty.LifetimeSpend),
+                    Type      = "LoyaltyTierUp",
+                    IsRead    = false,
+                    CreatedAt = DateTime.UtcNow,
+                });
+            }
+
+            // Notify: đã cộng điểm
+            _db.Notifications.Add(new Notification
+            {
+                UserId    = userId,
+                Title     = $"+{earnedPoints} điểm thành viên",
+                Body      = $"Bạn vừa nhận {earnedPoints} điểm từ đơn #{order.OrderNumber} ({order.TotalAmount:N0}đ × hệ số {currentTier?.PointsMultiplier ?? 1m:0.0}). Tổng điểm hiện tại: {loyalty.TotalPoints}.",
+                Type      = "LoyaltyPoints",
+                IsRead    = false,
+                CreatedAt = DateTime.UtcNow,
+            });
+
             await _db.SaveChangesAsync(ct);
 
             _logger.LogInformation(
@@ -121,6 +153,24 @@ namespace E_LaptopShop.Infra.Services
 
             // Nếu đây là đơn HOÀN THÀNH đầu tiên → cấp coupon WELCOME10
             await GrantWelcomeCouponIfFirstOrderAsync(userId, ct);
+        }
+
+        public async Task<decimal> GetTierDiscountPercentAsync(int userId, CancellationToken ct = default)
+        {
+            var pct = await _db.UserLoyalty
+                .Where(ul => ul.UserId == userId && ul.Tier.IsActive)
+                .Select(ul => (decimal?)ul.Tier.DiscountPercent)
+                .FirstOrDefaultAsync(ct);
+            return pct ?? 0m;
+        }
+
+        /// <summary>Build message thăng hạng có ưu đãi của tier mới.</summary>
+        private static string BuildTierUpgradeMessage(LoyaltyTier? oldTier, LoyaltyTier newTier, decimal lifetimeSpend)
+        {
+            var perk = $"Từ bây giờ bạn được giảm {newTier.DiscountPercent}% cho mọi đơn hàng " +
+                       $"và tích điểm với hệ số x{newTier.PointsMultiplier:0.0}.";
+            var from = oldTier != null ? $" (từ hạng {oldTier.Name})" : "";
+            return $"Tổng chi tiêu của bạn đã đạt {lifetimeSpend:N0}đ — đủ điều kiện lên hạng {newTier.Name}{from}. {perk}";
         }
 
         private async Task GrantWelcomeCouponIfFirstOrderAsync(int userId, CancellationToken ct)

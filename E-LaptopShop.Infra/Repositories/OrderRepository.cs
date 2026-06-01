@@ -170,37 +170,45 @@ namespace E_LaptopShop.Infra.Repositories
             }
         }
 
-        public async Task<Order> UpdateStatusAsync(int orderId, OrderStatus status, string updatedBy, CancellationToken cancellationToken = default)
+        public async Task<Order> UpdateStatusAsync(int orderId, OrderStatus status, string updatedBy,
+            string? trackingNumber = null, string? cancelReason = null,
+            DateTime? estimatedDelivery = null, CancellationToken cancellationToken = default)
         {
             try
             {
                 var order = await _context.Orders.FindAsync(new object[] { orderId }, cancellationToken);
                 if (order == null)
-                {
                     throw new KeyNotFoundException($"Order with ID {orderId} not found");
-                }
 
-                order.Status = status.ToString();
+                order.Status    = status.ToString();
                 order.UpdatedAt = DateTime.UtcNow;
                 order.UpdatedBy = updatedBy;
 
-                // Update specific fields based on status
                 switch (status)
                 {
+                    case OrderStatus.Shipped:
+                        if (!string.IsNullOrWhiteSpace(trackingNumber))
+                            order.TrackingNumber = trackingNumber;
+                        if (estimatedDelivery.HasValue)
+                            order.EstimatedDelivery = estimatedDelivery;
+                        break;
                     case OrderStatus.Delivered:
-                        // Mark as paid if not already
                         if (!order.IsPaid)
                         {
-                            order.IsPaid = true;
+                            order.IsPaid   = true;
                             order.PaidDate = DateTime.UtcNow;
                         }
+                        break;
+                    case OrderStatus.Cancelled:
+                        if (!string.IsNullOrWhiteSpace(cancelReason))
+                            order.CancelReason = cancelReason;
                         break;
                 }
 
                 await _context.SaveChangesAsync(cancellationToken);
                 return order;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not KeyNotFoundException)
             {
                 throw new InvalidOperationException($"Error updating order status for ID {orderId}", ex);
             }
@@ -242,6 +250,61 @@ namespace E_LaptopShop.Infra.Repositories
             return await _context.Orders
                 .Where(o => o.UserId == userId)
                 .CountAsync(cancellationToken);
+        }
+
+        public async Task<(IEnumerable<Order> Orders, int TotalCount)> GetPagedAsync(
+            int page = 1,
+            int pageSize = 15,
+            int? userId = null,
+            OrderStatus? status = null,
+            string? searchTerm = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            CancellationToken cancellationToken = default)
+        {
+            var query = _context.Orders
+                .Include(o => o.User)
+                .Include(o => o.OrderItems)
+                    .ThenInclude(oi => oi.Product)
+                        .ThenInclude(p => p.ProductImages)
+                            .ThenInclude(pi => pi.SysFile)
+                .AsNoTracking()
+                .AsQueryable();
+
+            if (userId.HasValue)
+                query = query.Where(o => o.UserId == userId.Value);
+
+            if (status.HasValue)
+                query = query.Where(o => o.Status == status.Value.ToString());
+
+            if (!string.IsNullOrWhiteSpace(searchTerm))
+            {
+                var term = searchTerm.Trim().ToLower();
+                query = query.Where(o =>
+                    o.OrderNumber.ToLower().Contains(term) ||
+                    (o.User != null && (
+                        o.User.FirstName.ToLower().Contains(term) ||
+                        o.User.LastName.ToLower().Contains(term) ||
+                        o.User.Email.ToLower().Contains(term)
+                    ))
+                );
+            }
+
+            if (fromDate.HasValue)
+                query = query.Where(o => o.OrderDate >= fromDate.Value);
+
+            if (toDate.HasValue)
+                query = query.Where(o => o.OrderDate < toDate.Value.AddDays(1));
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var orders = await query
+                .OrderByDescending(o => o.OrderDate)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
+
+            return (orders, totalCount);
         }
     }
 }

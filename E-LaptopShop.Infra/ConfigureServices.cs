@@ -1,8 +1,10 @@
-﻿using E_LaptopShop.Application.Services.Interfaces;
+﻿using E_LaptopShop.Application.Models;
+using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Entities;
 using E_LaptopShop.Domain.Repositories;
 using E_LaptopShop.Infra.Common;
 using E_LaptopShop.Infra.Repositories;
+using E_LaptopShop.Infra.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +57,8 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IProductAttributeRepository, ProductAttributeRepository>();
             services.AddScoped<IProductCommentRepository, ProductCommentRepository>();
             services.AddScoped<IProductReviewRepository, ProductReviewRepository>();
+            services.AddScoped<IWalletRedeemCodeRepository, WalletRedeemCodeRepository>();
+            services.AddScoped<IProductGiftRepository, ProductGiftRepository>();
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.ILoyaltyService,
                                 E_LaptopShop.Infra.Services.LoyaltyService>();
 
@@ -66,6 +70,10 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IWarrantyCertificateRepository, WarrantyCertificateRepository>();
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IWarrantyService,
                                 E_LaptopShop.Application.Services.Implementations.WarrantyService>();
+
+            // Email service (Resend)
+            services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
+            services.AddHttpClient<IEmailService, ResendEmailService>();
 
             return services;
         }

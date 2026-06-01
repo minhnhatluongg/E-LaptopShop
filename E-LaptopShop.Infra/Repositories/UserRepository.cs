@@ -305,6 +305,13 @@ namespace E_LaptopShop.Infra.Repositories
             };
         }
 
+        public async Task<User?> GetByVerificationTokenAsync(string token, CancellationToken cancellationToken = default)
+        {
+            return await _appContext.Users
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync(u => u.VerificationToken == token, cancellationToken);
+        }
+
         private IQueryable<User> ApplySearch(IQueryable<User> query, string searchTerm)
         {
             if (string.IsNullOrWhiteSpace(searchTerm))

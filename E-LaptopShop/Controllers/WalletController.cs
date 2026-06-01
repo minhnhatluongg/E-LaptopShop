@@ -155,5 +155,54 @@ namespace E_LaptopShop.Controllers
                 return BadRequest(ApiResponse<WalletDto>.ErrorResponse(ex.Message));
             }
         }
+
+        // ────────────────────── Redeem Codes ──────────────────────
+
+        /// <summary>👑 [ADMIN] Generate N mã quà tặng (mệnh giá cố định).</summary>
+        [HttpPost("codes/generate")]
+        [AdminOrManager]
+        [Tags(ApiTags.Admin)]
+        public async Task<ActionResult<ApiResponse<IEnumerable<WalletRedeemCodeDto>>>> GenerateCodes(
+            [FromBody] GenerateRedeemCodeDto dto, CancellationToken ct)
+        {
+            try
+            {
+                var codes = await _walletService.GenerateRedeemCodesAsync(GetUserId(), dto, ct);
+                return Ok(ApiResponse<IEnumerable<WalletRedeemCodeDto>>.SuccessResponse(codes, $"Đã tạo {dto.Count} mã"));
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ApiResponse<IEnumerable<WalletRedeemCodeDto>>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>👑 [ADMIN] Danh sách mã (mới nhất trước).</summary>
+        [HttpGet("codes")]
+        [AdminOrManager]
+        [Tags(ApiTags.Admin)]
+        public async Task<ActionResult<ApiResponse<IEnumerable<WalletRedeemCodeDto>>>> ListCodes(
+            [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
+        {
+            var list = await _walletService.ListRedeemCodesAsync(pageNumber, pageSize, ct);
+            return Ok(ApiResponse<IEnumerable<WalletRedeemCodeDto>>.SuccessResponse(list));
+        }
+
+        /// <summary>👤 [CUSTOMER] Nhập code để cộng tiền vào ví.</summary>
+        [HttpPost("codes/redeem")]
+        [Authorize]
+        [Tags(ApiTags.Customer)]
+        public async Task<ActionResult<ApiResponse<WalletTransactionDto>>> RedeemCode(
+            [FromBody] RedeemCodeRequestDto dto, CancellationToken ct)
+        {
+            try
+            {
+                var tx = await _walletService.RedeemCodeAsync(GetUserId(), dto.Code, ct);
+                return Ok(ApiResponse<WalletTransactionDto>.SuccessResponse(tx, "Nạp ví thành công"));
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ApiResponse<WalletTransactionDto>.ErrorResponse(ex.Message));
+            }
+        }
     }
 }

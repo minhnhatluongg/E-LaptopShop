@@ -29,7 +29,7 @@ namespace E_LaptopShop.Infra.Repositories
         {
             try
             {
-                inventory.LastUpdated = DateTime.Now;
+                inventory.LastUpdated = DateTime.UtcNow;
                 await _context.Inventories.AddAsync(inventory);
                 await _context.SaveChangesAsync();
                 return inventory;

@@ -64,4 +64,36 @@ namespace E_LaptopShop.Application.DTOs
         public bool IsLocked { get; set; }
         public string? Reason { get; set; }
     }
+
+    // ──────────────────── Redeem Code (mã quà tặng nạp ví) ────────────────────
+
+    /// <summary>Admin generate mã quà tặng.</summary>
+    public class GenerateRedeemCodeDto
+    {
+        public decimal Amount { get; set; }
+        public int Count { get; set; } = 1;
+        public string? Note { get; set; }
+        /// <summary>Số ngày tới khi hết hạn (null = không hết hạn).</summary>
+        public int? ExpireInDays { get; set; }
+    }
+
+    public class WalletRedeemCodeDto
+    {
+        public int Id { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public decimal Amount { get; set; }
+        public string? Note { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? ExpiresAt { get; set; }
+        public int? UsedByUserId { get; set; }
+        public string? UsedByUserName { get; set; }
+        public DateTime? UsedAt { get; set; }
+        public bool IsUsed => UsedByUserId.HasValue;
+        public bool IsExpired => ExpiresAt.HasValue && ExpiresAt.Value < DateTime.UtcNow;
+    }
+
+    public class RedeemCodeRequestDto
+    {
+        public string Code { get; set; } = string.Empty;
+    }
 }

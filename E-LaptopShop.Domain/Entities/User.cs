@@ -31,6 +31,7 @@ namespace E_LaptopShop.Domain.Entities
         public bool IsActive { get; set; } = true;
         public bool EmailConfirmed { get; set; } = false;
         public string? VerificationToken { get; set; }
+        public DateTime? VerificationTokenExpiry { get; set; }
 
         public string? Gender { get; set; }
         public DateTime? DateOfBirth { get; set; }

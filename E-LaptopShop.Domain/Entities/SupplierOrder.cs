@@ -16,7 +16,7 @@ namespace E_LaptopShop.Domain.Entities
 
         public int SupplierId { get; set; }
 
-        public DateTime OrderDate { get; set; } = DateTime.Now;
+        public DateTime OrderDate { get; set; } = DateTime.UtcNow;
 
         public string Status { get; set; } = "Pending";
 
@@ -26,7 +26,7 @@ namespace E_LaptopShop.Domain.Entities
 
         public string? Notes { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime? UpdatedAt { get; set; }
 

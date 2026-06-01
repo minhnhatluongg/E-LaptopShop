@@ -20,6 +20,8 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
         private readonly IInventoryService           _inventoryService;
         private readonly ICouponService              _couponService;
         private readonly IWalletService              _walletService;
+        private readonly ILoyaltyService             _loyaltyService;
+        private readonly IProductGiftService         _giftService;
         private readonly IMapper                     _mapper;
         private readonly ILogger<CreateOrderCommandHandler> _logger;
 
@@ -33,9 +35,13 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             IInventoryService inventoryService,
             ICouponService couponService,
             IWalletService walletService,
+            ILoyaltyService loyaltyService,
+            IProductGiftService giftService,
             IMapper mapper,
             ILogger<CreateOrderCommandHandler> logger)
         {
+            _loyaltyService = loyaltyService;
+            _giftService = giftService;
             _orderRepository     = orderRepository;
             _orderItemRepository = orderItemRepository;
             _cartRepository      = cartRepository;
@@ -94,6 +100,21 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
                     throw new InvalidOperationException($"Mã giảm giá không hợp lệ: {ex.Message}");
                 }
             }
+
+            // 4b. Apply LOYALTY TIER discount (cộng dồn với coupon).
+            // Mục đích: thành viên Bạc/Vàng/Bạch Kim luôn được giảm thêm % theo tier.
+            var tierPercent = await _loyaltyService.GetTierDiscountPercentAsync(request.UserId, cancellationToken);
+            if (tierPercent > 0)
+            {
+                var tierDiscount = Math.Round(subTotal * tierPercent / 100m, 0);
+                discountAmount += tierDiscount;
+                _logger.LogInformation(
+                    "[Order] Áp dụng tier discount {Pct}% = {Amt} cho user {UserId}",
+                    tierPercent, tierDiscount, request.UserId);
+            }
+
+            // Bảo vệ: discount không vượt subTotal
+            if (discountAmount > subTotal) discountAmount = subTotal;
 
             var afterDiscount = subTotal - discountAmount;
             var taxAmount     = afterDiscount * 0.1m;         // VAT 10%
@@ -203,6 +224,39 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateOrder
             if (deductFailed.Count > 0)
                 _logger.LogError("[Order] #{OrderNumber} — Stock deduction failed: {Items}",
                     orderNumber, string.Join(", ", deductFailed));
+
+            // 6b. Auto-add GIFT items theo từng main product (UnitPrice = GiftPrice, thường 0đ).
+            // Mỗi gift được ghi 1 OrderItem riêng, status "Gift" để admin/shipper biết.
+            foreach (var (product, mainQty, _) in orderItems)
+            {
+                var gifts = await _giftService.GetByProductIdAsync(product.Id, cancellationToken);
+                foreach (var g in gifts)
+                {
+                    var giftQty = g.Quantity * mainQty;
+                    var giftItem = new OrderItem
+                    {
+                        OrderId         = order.Id,
+                        ProductId       = g.GiftProductId,
+                        Quantity        = giftQty,
+                        UnitPrice       = g.GiftPrice,
+                        SubTotal        = g.GiftPrice * giftQty,
+                        Status          = OrderItemStatus.Pending.ToString(),
+                        DiscountAmount  = 0,
+                        DiscountPercent = 0,
+                        Notes           = $"🎁 Quà tặng kèm SP #{product.Id} ({product.Name})"
+                                          + (string.IsNullOrWhiteSpace(g.Note) ? "" : $" · {g.Note}"),
+                    };
+                    await _orderItemRepository.CreateAsync(giftItem, cancellationToken);
+
+                    // Trừ kho gift (best-effort — không chặn flow nếu hết kho)
+                    var (gOk, _, gMsg) = await _inventoryService.DeductStockAsync(
+                        g.GiftProductId, giftQty, order.Id,
+                        $"Quà kèm đơn #{orderNumber}",
+                        maxRetries: 3, ct: cancellationToken);
+                    if (!gOk)
+                        _logger.LogWarning("[Order] Gift {GiftId} deduct failed: {Msg}", g.GiftProductId, gMsg);
+                }
+            }
 
             // 7. Consume coupon (ghi CouponUsage)
             if (!string.IsNullOrWhiteSpace(appliedCode))

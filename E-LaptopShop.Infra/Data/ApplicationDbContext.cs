@@ -34,6 +34,10 @@ public partial class ApplicationDbContext : DbContext
 
     public virtual DbSet<ProductComment> ProductComments { get; set; }
 
+    public virtual DbSet<WalletRedeemCode> WalletRedeemCodes { get; set; }
+
+    public virtual DbSet<ProductGift> ProductGifts { get; set; }
+
     public virtual DbSet<ProductSpecification> ProductSpecifications { get; set; }
 
     public virtual DbSet<Role> Roles { get; set; }

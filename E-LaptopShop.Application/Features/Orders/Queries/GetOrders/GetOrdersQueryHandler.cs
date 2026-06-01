@@ -1,4 +1,5 @@
 using AutoMapper;
+using E_LaptopShop.Application.Common.Pagination;
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Domain.Repositories;
 using MediatR;
@@ -8,7 +9,7 @@ using System.Threading.Tasks;
 
 namespace E_LaptopShop.Application.Features.Orders.Queries.GetOrders
 {
-    public class GetOrdersQueryHandler : IRequestHandler<GetOrdersQuery, IEnumerable<OrderSummaryDto>>
+    public class GetOrdersQueryHandler : IRequestHandler<GetOrdersQuery, PagedResult<OrderSummaryDto>>
     {
         private readonly IOrderRepository _orderRepository;
         private readonly IMapper _mapper;
@@ -19,30 +20,21 @@ namespace E_LaptopShop.Application.Features.Orders.Queries.GetOrders
             _mapper = mapper;
         }
 
-        public async Task<IEnumerable<OrderSummaryDto>> Handle(GetOrdersQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<OrderSummaryDto>> Handle(GetOrdersQuery request, CancellationToken cancellationToken)
         {
-            IEnumerable<Domain.Entities.Order> orders;
+            var (orders, totalCount) = await _orderRepository.GetPagedAsync(
+                page:        request.Page,
+                pageSize:    request.PageSize,
+                userId:      request.UserId,
+                status:      request.Status,
+                searchTerm:  request.SearchTerm,
+                fromDate:    request.FromDate,
+                toDate:      request.ToDate,
+                cancellationToken: cancellationToken
+            );
 
-            if (request.UserId.HasValue)
-            {
-                // Get orders for specific user
-                orders = await _orderRepository.GetByUserIdAsync(request.UserId.Value, request.Page, request.PageSize, cancellationToken);
-            }
-            else if (request.Status.HasValue)
-            {
-                // Get orders by status (admin view)
-                orders = await _orderRepository.GetByStatusAsync(request.Status.Value, request.Page, request.PageSize, cancellationToken);
-            }
-            else
-            {
-                // Get all orders (admin view)
-                orders = await _orderRepository.GetAllAsync(request.Page, request.PageSize, cancellationToken);
-            }
-
-            // TODO: Apply additional filters (date range, search term)
-            // TODO: Implement filtering logic
-
-            return _mapper.Map<IEnumerable<OrderSummaryDto>>(orders);
+            var dtos = _mapper.Map<IEnumerable<OrderSummaryDto>>(orders);
+            return new PagedResult<OrderSummaryDto>(dtos, request.Page, request.PageSize, totalCount);
         }
     }
 }

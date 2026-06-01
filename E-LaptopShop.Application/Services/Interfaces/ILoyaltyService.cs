@@ -18,5 +18,11 @@ namespace E_LaptopShop.Application.Services.Interfaces
         /// Idempotent: kiểm tra PointTransaction theo OrderId, đã có thì bỏ qua.
         /// </summary>
         Task AwardForDeliveredOrderAsync(int orderId, CancellationToken ct = default);
+
+        /// <summary>
+        /// Phần trăm giảm giá hiện tại của user theo tier (0..100).
+        /// Trả 0 nếu user chưa có UserLoyalty hoặc tier không active.
+        /// </summary>
+        Task<decimal> GetTierDiscountPercentAsync(int userId, CancellationToken ct = default);
     }
 }

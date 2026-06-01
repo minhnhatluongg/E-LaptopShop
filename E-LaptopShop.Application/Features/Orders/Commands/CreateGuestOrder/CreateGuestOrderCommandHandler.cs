@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AutoMapper;
 using E_LaptopShop.Application.DTOs;
+using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Entities;
 using E_LaptopShop.Domain.Repositories;
 using MediatR;
@@ -15,15 +16,18 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
     {
         private readonly IOrderRepository _orderRepo;
         private readonly IProductRepository _productRepo;
+        private readonly IProductGiftService _giftService;
         private readonly IMapper _mapper;
 
         public CreateGuestOrderCommandHandler(
             IOrderRepository orderRepo,
             IProductRepository productRepo,
+            IProductGiftService giftService,
             IMapper mapper)
         {
             _orderRepo = orderRepo;
             _productRepo = productRepo;
+            _giftService = giftService;
             _mapper = mapper;
         }
 
@@ -55,6 +59,25 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
                     Status          = "Pending",
                 });
                 subTotal += lineSubTotal;
+
+                // Auto-add gifts cho từng main product
+                var gifts = await _giftService.GetByProductIdAsync(p.Id, ct);
+                foreach (var g in gifts)
+                {
+                    var giftQty = g.Quantity * it.Quantity;
+                    items.Add(new OrderItem
+                    {
+                        ProductId       = g.GiftProductId,
+                        Quantity        = giftQty,
+                        UnitPrice       = g.GiftPrice,
+                        SubTotal        = g.GiftPrice * giftQty,
+                        DiscountPercent = 0,
+                        Status          = "Pending",
+                        Notes           = $"🎁 Quà tặng kèm SP #{p.Id} ({p.Name})"
+                                          + (string.IsNullOrWhiteSpace(g.Note) ? "" : $" · {g.Note}"),
+                    });
+                    subTotal += g.GiftPrice * giftQty;
+                }
             }
 
             // Lưu thông tin guest vào Notes dưới dạng JSON (để giữ schema, chưa cần migration)

@@ -47,7 +47,7 @@ namespace E_LaptopShop.Application.Features.SysFile.Command.UploadFileCommand
                 FileSize = request.File.Length,
                 StorageType = "local",
                 UploadedBy = request.UploadedBy,
-                UploadedAt = DateTime.Now,
+                UploadedAt = DateTime.UtcNow,
                 IsActive = true
             };
 

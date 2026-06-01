@@ -14,7 +14,7 @@ namespace E_LaptopShop.Domain.Entities
         public int OrderId { get; set; }
         public string OldStatus { get; set; } = null!;
         public string NewStatus { get; set; } = null!;
-        public DateTime ChangedAt { get; set; } = DateTime.Now;
+        public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
         public string? ChangedBy { get; set; }
         public string? Notes { get; set; }
         public virtual Order Order { get; set; } = null!;

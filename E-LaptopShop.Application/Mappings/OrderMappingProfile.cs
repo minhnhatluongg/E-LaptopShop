@@ -20,10 +20,19 @@ namespace E_LaptopShop.Application.Mappings
                 .ForMember(dest => dest.OrderItems, opt => opt.MapFrom(src => src.OrderItems));
 
             CreateMap<Order, OrderSummaryDto>()
-                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => Enum.Parse<OrderStatus>(src.Status)))
-                .ForMember(dest => dest.StatusDisplay, opt => opt.MapFrom(src => GetStatusDisplay(src.Status)))
-                .ForMember(dest => dest.TotalItems, opt => opt.MapFrom(src => src.OrderItems.Sum(x => x.Quantity)))
-                .ForMember(dest => dest.CanCancel, opt => opt.MapFrom(src => CanCancelOrder(src.Status)));
+                .ForMember(dest => dest.Status,          opt => opt.MapFrom(src => Enum.Parse<OrderStatus>(src.Status)))
+                .ForMember(dest => dest.StatusDisplay,   opt => opt.MapFrom(src => GetStatusDisplay(src.Status)))
+                .ForMember(dest => dest.TotalItems,      opt => opt.MapFrom(src => src.OrderItems.Sum(x => x.Quantity)))
+                .ForMember(dest => dest.CanCancel,       opt => opt.MapFrom(src => CanCancelOrder(src.Status)))
+                .ForMember(dest => dest.CanReturn,       opt => opt.MapFrom(src => CanReturnOrder(src.Status)))
+                .ForMember(dest => dest.UserFullName,    opt => opt.MapFrom(src => src.User != null ? src.User.FullName : null))
+                .ForMember(dest => dest.UserEmail,       opt => opt.MapFrom(src => src.User != null ? src.User.Email : null))
+                .ForMember(dest => dest.Items,           opt => opt.MapFrom(src => src.OrderItems));
+
+            CreateMap<OrderItem, OrderItemSummaryDto>()
+                .ForMember(dest => dest.ProductName,     opt => opt.MapFrom(src => src.Product != null ? src.Product.Name : string.Empty))
+                .ForMember(dest => dest.ProductImageUrl, opt => opt.MapFrom(src => GetProductImageUrl(src.Product)))
+                .ForMember(dest => dest.SubTotal,        opt => opt.MapFrom(src => src.SubTotal));
 
             CreateMap<UserAddress, OrderShippingAddressDto>()
                 .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName))
@@ -85,9 +94,14 @@ namespace E_LaptopShop.Application.Mappings
         private bool CanCancelOrder(string status)
         {
             if (Enum.TryParse<OrderStatus>(status, out var orderStatus))
-            {
                 return orderStatus == OrderStatus.Pending || orderStatus == OrderStatus.Confirmed;
-            }
+            return false;
+        }
+
+        private bool CanReturnOrder(string status)
+        {
+            if (Enum.TryParse<OrderStatus>(status, out var orderStatus))
+                return orderStatus == OrderStatus.Delivered || orderStatus == OrderStatus.Completed;
             return false;
         }
 

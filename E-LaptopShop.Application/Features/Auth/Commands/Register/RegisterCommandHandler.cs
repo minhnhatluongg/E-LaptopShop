@@ -7,30 +7,24 @@ using MediatR;
 
 namespace E_LaptopShop.Application.Features.Auth.Commands.Register
 {
-    public class RegisterCommandHandler : IRequestHandler<RegisterCommand, AuthResponseDto>
+    public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterResponseDto>
     {
-        private IAuthService _authService;
+        private readonly IAuthService _authService;
         public RegisterCommandHandler(IAuthService authService)
         {
             _authService = authService;
         }
-        public async Task<AuthResponseDto> Handle(RegisterCommand request, CancellationToken cancellationToken)
+        public async Task<RegisterResponseDto> Handle(RegisterCommand request, CancellationToken cancellationToken)
         {
-            var dto = new RegisterRequestDto
+            return await _authService.RegisterAsync(new RegisterRequestDto
             {
-                Email = request.Email,
-                Password = request.Password,
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                Phone = request.Phone,
-                Gender = request.Gender,
+                Email       = request.Email,
+                Password    = request.Password,
+                FirstName   = request.FirstName,
+                LastName    = request.LastName,
+                Phone       = request.Phone,
+                Gender      = request.Gender,
                 DateOfBirth = request.DateOfBirth
-            };
-            await _authService.RegisterAsync(dto, cancellationToken);
-            return await _authService.LoginAsync(new LoginRequestDto
-            {
-                Email = request.Email,
-                Password = request.Password
             }, cancellationToken);
         }
     }

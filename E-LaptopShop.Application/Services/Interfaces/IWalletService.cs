@@ -26,5 +26,16 @@ namespace E_LaptopShop.Application.Services.Interfaces
 
         Task<WalletTransactionDto> RefundAsync(
             int userId, decimal amount, int orderId, string? note = null, CancellationToken ct = default);
+
+        // ── Redeem Codes ──────────────────────────────────────────────────────
+        Task<IEnumerable<WalletRedeemCodeDto>> GenerateRedeemCodesAsync(
+            int adminUserId, GenerateRedeemCodeDto dto, CancellationToken ct = default);
+
+        Task<IEnumerable<WalletRedeemCodeDto>> ListRedeemCodesAsync(
+            int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
+
+        /// <summary>User nhập code → cộng vào ví. Throws nếu code không tồn tại/đã dùng/hết hạn.</summary>
+        Task<WalletTransactionDto> RedeemCodeAsync(
+            int userId, string code, CancellationToken ct = default);
     }
 }

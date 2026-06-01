@@ -30,7 +30,7 @@ namespace E_LaptopShop.Application.DTOs
 
         [Url(ErrorMessage = "Đường dẫn ảnh logo không hợp lệ.")]
         [StringLength(500, ErrorMessage = "Đường dẫn ảnh logo không được vượt quá 500 ký tự.")]
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public bool IsActive { get; set; } = true; 
     }
     public class UpdateBrandRequestDto

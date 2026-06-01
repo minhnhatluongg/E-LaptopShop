@@ -13,7 +13,7 @@ namespace E_LaptopShop.Domain.Entities
         public string OrderNumber { get; set; } = null!;
         public int? UserId { get; set; }
         public int? ShippingAddressId { get; set; }
-        public DateTime OrderDate { get; set; } = DateTime.Now;
+        public DateTime OrderDate { get; set; } = DateTime.UtcNow;
         public string Status { get; set; } = "Pending";
         public decimal SubTotal { get; set; } = 0;
         public decimal DiscountAmount { get; set; } = 0;
@@ -28,8 +28,11 @@ namespace E_LaptopShop.Domain.Entities
         public DateTime? PaidDate { get; set; }
 
         public string? Notes { get; set; }
+        public string? TrackingNumber { get; set; }
+        public string? CancelReason { get; set; }
+        public DateTime? EstimatedDelivery { get; set; }
 
-        public DateTime CreatedAt { get; set; } = DateTime.Now;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
         public string? CreatedBy { get; set; }
         public string? UpdatedBy { get; set; }

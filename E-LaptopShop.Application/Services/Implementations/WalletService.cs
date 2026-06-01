@@ -1,3 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using AutoMapper;
 using E_LaptopShop.Application.Common.Exceptions;
 using E_LaptopShop.Application.DTOs;
@@ -13,17 +18,20 @@ namespace E_LaptopShop.Application.Services.Implementations
     {
         private readonly IUserWalletRepository _walletRepo;
         private readonly IWalletTransactionRepository _txRepo;
+        private readonly IWalletRedeemCodeRepository _codeRepo;
         private readonly IMapper _mapper;
         private readonly ILogger<WalletService> _logger;
 
         public WalletService(
             IUserWalletRepository walletRepo,
             IWalletTransactionRepository txRepo,
+            IWalletRedeemCodeRepository codeRepo,
             IMapper mapper,
             ILogger<WalletService> logger)
         {
             _walletRepo = walletRepo;
             _txRepo = txRepo;
+            _codeRepo = codeRepo;
             _mapper = mapper;
             _logger = logger;
         }
@@ -207,5 +215,95 @@ namespace E_LaptopShop.Application.Services.Implementations
 
             return tx;
         }
+
+        // ── Redeem Codes ──────────────────────────────────────────────────────
+
+        public async Task<IEnumerable<WalletRedeemCodeDto>> GenerateRedeemCodesAsync(
+            int adminUserId, GenerateRedeemCodeDto dto, CancellationToken ct = default)
+        {
+            if (dto.Amount <= 0) Throw.BadRequest("Mệnh giá code phải > 0");
+            if (dto.Count <= 0 || dto.Count > 200) Throw.BadRequest("Số lượng code phải 1..200");
+
+            var rng = new Random();
+            var prefix = "LS";
+            var expiresAt = dto.ExpireInDays.HasValue
+                ? (DateTime?)DateTime.UtcNow.AddDays(dto.ExpireInDays.Value)
+                : null;
+            var created = new List<WalletRedeemCode>();
+            for (int i = 0; i < dto.Count; i++)
+            {
+                string code;
+                int safety = 0;
+                do
+                {
+                    var rnd = new string(Enumerable.Range(0, 10)
+                        .Select(_ => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[rng.Next(31)])
+                        .ToArray());
+                    code = $"{prefix}-{rnd}";
+                    safety++;
+                } while (await _codeRepo.CodeExistsAsync(code, ct) && safety < 5);
+
+                var entity = await _codeRepo.AddAsync(new WalletRedeemCode
+                {
+                    Code = code,
+                    Amount = dto.Amount,
+                    Note = dto.Note,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = adminUserId.ToString(),
+                    ExpiresAt = expiresAt,
+                }, ct);
+                created.Add(entity);
+            }
+            return created.Select(MapCode);
+        }
+
+        public async Task<IEnumerable<WalletRedeemCodeDto>> ListRedeemCodesAsync(
+            int pageNumber = 1, int pageSize = 50, CancellationToken ct = default)
+        {
+            var items = await _codeRepo.ListAsync(pageNumber, pageSize, ct);
+            return items.Select(MapCode);
+        }
+
+        public async Task<WalletTransactionDto> RedeemCodeAsync(
+            int userId, string code, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(code)) Throw.BadRequest("Vui lòng nhập mã");
+
+            var entity = await _codeRepo.GetByCodeAsync(code.Trim().ToUpperInvariant(), ct);
+            if (entity == null) Throw.BadRequest("Mã không tồn tại");
+            if (entity!.UsedByUserId.HasValue) Throw.BadRequest("Mã đã được sử dụng");
+            if (entity.ExpiresAt.HasValue && entity.ExpiresAt.Value < DateTime.UtcNow)
+                Throw.BadRequest("Mã đã hết hạn");
+
+            // Cộng vào ví user
+            var tx = await ExecuteTransactionAsync(
+                userId: userId,
+                type: WalletTransactionType.TopUp,
+                amount: entity.Amount,
+                referenceType: "RedeemCode",
+                referenceId: entity.Id.ToString(),
+                note: $"Nạp ví bằng mã {entity.Code}",
+                createdBy: userId.ToString(),
+                ct: ct);
+
+            entity.UsedByUserId = userId;
+            entity.UsedAt = DateTime.UtcNow;
+            await _codeRepo.UpdateAsync(entity, ct);
+
+            return _mapper.Map<WalletTransactionDto>(tx);
+        }
+
+        private static WalletRedeemCodeDto MapCode(WalletRedeemCode c) => new()
+        {
+            Id = c.Id,
+            Code = c.Code,
+            Amount = c.Amount,
+            Note = c.Note,
+            CreatedAt = c.CreatedAt,
+            ExpiresAt = c.ExpiresAt,
+            UsedByUserId = c.UsedByUserId,
+            UsedByUserName = c.UsedByUser?.FullName,
+            UsedAt = c.UsedAt,
+        };
     }
 }

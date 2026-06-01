@@ -1,3 +1,4 @@
+using E_LaptopShop.Application.Common.Pagination;
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Application.Features.Orders.Commands.CancelOrder;
 using E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder;
@@ -83,10 +84,10 @@ namespace E_LaptopShop.Controllers
         }
 
         /// <summary>
-        /// Lấy danh sách đơn hàng của user hiện tại
+        /// Lấy danh sách đơn hàng của user hiện tại (có phân trang)
         /// </summary>
         [HttpGet("my-orders")]
-        public async Task<ActionResult<ApiResponse<IEnumerable<OrderSummaryDto>>>> GetMyOrders(
+        public async Task<ActionResult<ApiResponse<PagedResult<OrderSummaryDto>>>> GetMyOrders(
             [FromQuery] OrderStatus? status = null,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10)
@@ -95,18 +96,18 @@ namespace E_LaptopShop.Controllers
             {
                 var query = new GetOrdersQuery
                 {
-                    UserId = GetUserId(),
-                    Status = status,
-                    Page = page,
+                    UserId   = GetUserId(),
+                    Status   = status,
+                    Page     = page,
                     PageSize = pageSize
                 };
 
-                var orders = await _mediator.Send(query);
-                return Ok(ApiResponse<IEnumerable<OrderSummaryDto>>.SuccessResponse(orders, "Orders retrieved successfully"));
+                var result = await _mediator.Send(query);
+                return Ok(ApiResponse<PagedResult<OrderSummaryDto>>.SuccessResponse(result, "Orders retrieved successfully"));
             }
             catch (Exception ex)
             {
-                return BadRequest(ApiResponse<IEnumerable<OrderSummaryDto>>.ErrorResponse(ex.Message));
+                return BadRequest(ApiResponse<PagedResult<OrderSummaryDto>>.ErrorResponse(ex.Message));
             }
         }
 
@@ -179,37 +180,36 @@ namespace E_LaptopShop.Controllers
         }
 
         /// <summary>
-        /// [ADMIN] Lấy tất cả đơn hàng với filter
+        /// [ADMIN] Lấy tất cả đơn hàng với filter + phân trang
         /// </summary>
         [HttpGet("admin/all")]
         [AdminOnly]
-        public async Task<ActionResult<ApiResponse<IEnumerable<OrderSummaryDto>>>> GetAllOrders(
+        public async Task<ActionResult<ApiResponse<PagedResult<OrderSummaryDto>>>> GetAllOrders(
             [FromQuery] OrderStatus? status = null,
             [FromQuery] DateTime? fromDate = null,
             [FromQuery] DateTime? toDate = null,
-            [FromQuery] string? searchTerm = null,
+            [FromQuery] string? search = null,
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 20)
+            [FromQuery] int pageSize = 15)
         {
             try
             {
                 var query = new GetOrdersQuery
                 {
-                    UserId = null, // Admin can see all orders
-                    Status = status,
-                    FromDate = fromDate,
-                    ToDate = toDate,
-                    SearchTerm = searchTerm,
-                    Page = page,
-                    PageSize = pageSize
+                    Status     = status,
+                    FromDate   = fromDate,
+                    ToDate     = toDate,
+                    SearchTerm = search,
+                    Page       = page,
+                    PageSize   = pageSize
                 };
 
-                var orders = await _mediator.Send(query);
-                return Ok(ApiResponse<IEnumerable<OrderSummaryDto>>.SuccessResponse(orders, "Orders retrieved successfully"));
+                var result = await _mediator.Send(query);
+                return Ok(ApiResponse<PagedResult<OrderSummaryDto>>.SuccessResponse(result, "Orders retrieved successfully"));
             }
             catch (Exception ex)
             {
-                return BadRequest(ApiResponse<IEnumerable<OrderSummaryDto>>.ErrorResponse(ex.Message));
+                return BadRequest(ApiResponse<PagedResult<OrderSummaryDto>>.ErrorResponse(ex.Message));
             }
         }
 

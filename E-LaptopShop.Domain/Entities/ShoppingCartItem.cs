@@ -18,7 +18,7 @@ namespace E_LaptopShop.Domain.Entities
 
         public int Quantity { get; set; } = 1;
 
-        public DateTime AddedAt { get; set; } = DateTime.Now;
+        public DateTime AddedAt { get; set; } = DateTime.UtcNow;
 
         public decimal UnitPrice { get; set; }
 

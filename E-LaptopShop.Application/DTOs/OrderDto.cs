@@ -59,9 +59,41 @@ namespace E_LaptopShop.Application.DTOs
         public DateTime OrderDate { get; set; }
         public OrderStatus Status { get; set; }
         public string StatusDisplay { get; set; } = string.Empty;
+        // Financials
+        public decimal SubTotal { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public string? DiscountCode { get; set; }
+        public decimal TaxAmount { get; set; }
+        public decimal ShippingFee { get; set; }
         public decimal TotalAmount { get; set; }
         public int TotalItems { get; set; }
+        // Methods
+        public string? PaymentMethod { get; set; }
+        public string? ShippingMethod { get; set; }
         public bool IsPaid { get; set; }
+        // Logistics
+        public string? TrackingNumber { get; set; }
+        public DateTime? EstimatedDelivery { get; set; }
+        // Status flags
         public bool CanCancel { get; set; }
+        public bool CanReturn { get; set; }
+        public string? CancelReason { get; set; }
+        // User info (populated for admin)
+        public int? UserId { get; set; }
+        public string? UserFullName { get; set; }
+        public string? UserEmail { get; set; }
+        // Items preview
+        public List<OrderItemSummaryDto> Items { get; set; } = new List<OrderItemSummaryDto>();
+    }
+
+    public class OrderItemSummaryDto
+    {
+        public int Id { get; set; }
+        public int ProductId { get; set; }
+        public string ProductName { get; set; } = string.Empty;
+        public string? ProductImageUrl { get; set; }
+        public decimal UnitPrice { get; set; }
+        public int Quantity { get; set; }
+        public decimal SubTotal { get; set; }
     }
 }

@@ -32,6 +32,8 @@ namespace E_LaptopShop.Application.Services.Implementations
         private readonly IUserRepository _userRepository;
         private readonly IMapper _mapper;
         private readonly IRoleLookup _roleLookup;
+        private readonly IEmailService _email;
+        private readonly EmailSettings _emailSettings;
 
         private readonly Lazy<Task<int>> _customerRoleId;
         private readonly Lazy<Task<string>> _customerRoleName;
@@ -45,7 +47,9 @@ namespace E_LaptopShop.Application.Services.Implementations
         IDateTimeProvider time,
         IMapper mapper,
         IRoleLookup roleLookup,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IEmailService email,
+        IOptions<EmailSettings> emailSettings)
         {
             _users = users;
             _hasher = hasher;
@@ -56,6 +60,8 @@ namespace E_LaptopShop.Application.Services.Implementations
             _userRepository = userRepository;
             _mapper = mapper;
             _roleLookup = roleLookup;
+            _email = email;
+            _emailSettings = emailSettings.Value;
 
             _customerRoleId = new Lazy<Task<int>>(() =>
             _roleLookup.GetIdByCodeAsync(RoleCodes.Customer, CancellationToken.None));
@@ -75,6 +81,8 @@ namespace E_LaptopShop.Application.Services.Implementations
             }
             if (await _users.IsUserLockedAsync(user.Id, ct)) { Throw.Forbidden("User", "login"); }
             if (!user.IsActive) Throw.Forbidden("User", "login");
+            if (!user.EmailConfirmed)
+                throw new InvalidOperationException("EMAIL_NOT_VERIFIED");
 
             var passOk = !string.IsNullOrEmpty(user.PasswordHash) && _hasher.VerifyHashedPassword(dto.Password!, user.PasswordHash);
             if (!passOk)
@@ -180,34 +188,112 @@ namespace E_LaptopShop.Application.Services.Implementations
             };
         }
 
-        public async Task<UserDto> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default)
+        public async Task<RegisterResponseDto> RegisterAsync(RegisterRequestDto dto, CancellationToken ct = default)
         {
             Throw.IfNull(dto.Email, nameof(dto.Email));
             Throw.IfNull(dto.Password, nameof(dto.Password));
 
             var email = dto.Email.Trim().ToLowerInvariant();
-            var checkMail = !await _userRepository.IsEmailUniqueAsync(email, null, ct);
-            if (checkMail)
-            {
+            if (!await _userRepository.IsEmailUniqueAsync(email, null, ct))
                 Throw.Conflict("Email already in use", new object[] { email });
+
+            var customerRoleId = await _customerRoleId.Value;
+            var token          = Guid.NewGuid().ToString("N");
+
+            var user = _mapper.Map<User>(dto);
+            user.Email                    = email;
+            user.PasswordHash             = _hasher.HashPassword(dto.Password);
+            user.RoleId                   = customerRoleId;
+            user.IsActive                 = true;
+            user.EmailConfirmed           = false;
+            user.VerificationToken        = token;
+            user.VerificationTokenExpiry  = _time.UtcNow.AddHours(_emailSettings.VerificationTokenExpiryHours);
+            user.CreatedAt                = _time.UtcNow;
+
+            await _userRepository.AddAsync(user, ct);
+
+            try
+            {
+                await _email.SendEmailVerificationAsync(email, user.FullName, token, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[Register] Failed to send verification email to {Email}", email);
+                // Do not rollback — user can request resend
             }
 
-            var passwordHash = _hasher.HashPassword(dto.Password);
-            var customerRoleId = await _customerRoleId.Value;
+            return new RegisterResponseDto
+            {
+                Email                    = email,
+                Message                  = "Đăng ký thành công! Vui lòng kiểm tra email để xác minh tài khoản.",
+                RequiresEmailVerification = true,
+            };
+        }
 
-            var now = _time.UtcNow;
-            var user = _mapper.Map<User>(dto);
+        public async Task<AuthResponseDto> VerifyEmailAsync(string token, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                throw new ArgumentException("Token không hợp lệ");
 
-            user.Email = email;                      
-            user.PasswordHash = _hasher.HashPassword(dto.Password);
-            user.RoleId = customerRoleId;
-            user.IsActive = true;
-            user.EmailConfirmed = false;
-            user.CreatedAt = _time.UtcNow; 
+            var user = await _userRepository.GetByVerificationTokenAsync(token, ct);
+            if (user == null)
+                throw new KeyNotFoundException("Link xác minh không hợp lệ hoặc đã được sử dụng.");
 
-            var  created = await _userRepository.AddAsync(user, ct);
+            if (user.VerificationTokenExpiry < _time.UtcNow)
+                throw new InvalidOperationException("LINK_EXPIRED");
 
-            return _mapper.Map<UserDto>(created);
+            user.EmailConfirmed           = true;
+            user.VerificationToken        = null;
+            user.VerificationTokenExpiry  = null;
+            user.UpdatedAt                = _time.UtcNow;
+            await _userRepository.UpdateAsync(user, ct);
+
+            // Send welcome email (fire-and-forget)
+            _ = Task.Run(async () =>
+            {
+                try { await _email.SendWelcomeEmailAsync(user.Email, user.FullName); }
+                catch (Exception ex) { _logger.LogWarning(ex, "Welcome email failed for {Email}", user.Email); }
+            }, CancellationToken.None);
+
+            // Auto-login: generate tokens
+            var tokens = await _jwt.GenerateTokensAsync(user, ct);
+            return new AuthResponseDto
+            {
+                AccessToken            = tokens.AccessToken,
+                RefreshToken           = tokens.RefreshToken,
+                AccessTokenExpiration  = tokens.AccessTokenExpiration,
+                RefreshTokenExpiration = tokens.RefreshTokenExpiration,
+                ExpiresIn              = tokens.ExpiresIn,
+                User = new UserInfoDto
+                {
+                    Id             = user.Id,
+                    Email          = user.Email,
+                    FullName       = user.FullName,
+                    Role           = user.Role?.Name ?? await _customerRoleName.Value,
+                    EmailConfirmed = true,
+                    AvatarUrl      = user.AvatarUrl,
+                }
+            };
+        }
+
+        public async Task ResendVerificationEmailAsync(string email, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("Email không hợp lệ");
+
+            var user = await _users.GetByEmailForAuthAsync(email.Trim().ToLowerInvariant(), ct);
+            if (user == null) return; // Silent — không leak thông tin
+
+            if (user.EmailConfirmed)
+                throw new InvalidOperationException("Tài khoản này đã được xác minh.");
+
+            var token = Guid.NewGuid().ToString("N");
+            user.VerificationToken       = token;
+            user.VerificationTokenExpiry = _time.UtcNow.AddHours(_emailSettings.VerificationTokenExpiryHours);
+            user.UpdatedAt               = _time.UtcNow;
+            await _userRepository.UpdateAsync(user, ct);
+
+            await _email.SendResendVerificationAsync(user.Email, user.FullName, token, ct);
         }
     }
 }

@@ -15,7 +15,7 @@ namespace E_LaptopShop.Domain.Entities
         public string TransactionType { get; set; } = null!;
         public int Quantity { get; set; }
         public decimal UnitCost { get; set; }
-        public DateTime TransactionDate { get; set; } = DateTime.Now;
+        public DateTime TransactionDate { get; set; } = DateTime.UtcNow;
         public int? ReferenceId { get; set; }
         public string? ReferenceType { get; set; }
         public string? Notes { get; set; }

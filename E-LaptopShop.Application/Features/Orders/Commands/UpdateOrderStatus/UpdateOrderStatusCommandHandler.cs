@@ -59,8 +59,13 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
             // Validate status transition
             ValidateStatusTransition(currentStatus, request.Status);
 
-            // Cập nhật order status
-            order = await _orderRepository.UpdateStatusAsync(request.OrderId, request.Status, request.UpdatedBy, cancellationToken);
+            // Cập nhật order status + logistics fields
+            order = await _orderRepository.UpdateStatusAsync(
+                request.OrderId, request.Status, request.UpdatedBy,
+                trackingNumber:    request.TrackingNumber,
+                cancelReason:      request.CancelReason,
+                estimatedDelivery: request.EstimatedDelivery,
+                cancellationToken: cancellationToken);
 
             // Ghi OrderHistory — audit trail mỗi lần đổi status
             await _historyRepository.AddAsync(new Domain.Entities.OrderHistory
@@ -120,11 +125,12 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
                 case OrderStatus.Shipped:
                     if (!string.IsNullOrWhiteSpace(request.TrackingNumber))
                     {
-                        order.Notes = string.IsNullOrEmpty(order.Notes)
-                            ? $"Tracking: {request.TrackingNumber}"
-                            : $"{order.Notes}\nTracking: {request.TrackingNumber}";
-                        if (request.EstimatedDelivery.HasValue)
-                            order.Notes += $" | Dự kiến giao: {request.EstimatedDelivery:dd/MM/yyyy}";
+                        order.TrackingNumber = request.TrackingNumber;
+                        dirty = true;
+                    }
+                    if (request.EstimatedDelivery.HasValue)
+                    {
+                        order.EstimatedDelivery = request.EstimatedDelivery;
                         dirty = true;
                     }
                     break;
@@ -137,15 +143,13 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
                 case OrderStatus.Cancelled:
                     if (!string.IsNullOrWhiteSpace(request.CancelReason))
                     {
-                        order.Notes = string.IsNullOrEmpty(order.Notes)
-                            ? $"Lý do hủy: {request.CancelReason}"
-                            : $"{order.Notes}\nLý do hủy: {request.CancelReason}";
+                        order.CancelReason = request.CancelReason;
                         dirty = true;
                     }
                     break;
             }
 
-            if (!string.IsNullOrEmpty(request.Notes) && request.Status != OrderStatus.Shipped && request.Status != OrderStatus.Cancelled)
+            if (!string.IsNullOrEmpty(request.Notes))
             {
                 order.Notes = request.Notes;
                 dirty = true;

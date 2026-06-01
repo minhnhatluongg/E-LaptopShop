@@ -23,5 +23,6 @@ namespace E_LaptopShop.Domain.Repositories
         Task IncrementLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default);
         Task ResetLoginAttemptsAsync(int userId, CancellationToken cancellationToken = default);
         Task UpdateLastLoginAsync(int userId, CancellationToken cancellationToken = default);
+        Task<User?> GetByVerificationTokenAsync(string token, CancellationToken cancellationToken = default);
     }
 }

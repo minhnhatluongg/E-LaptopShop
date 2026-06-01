@@ -24,19 +24,22 @@ namespace E_LaptopShop.Controllers
         private readonly IUserRepository _userRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly ISysFileRepository _sysFileRepository;
+        private readonly IAuthService _authService;
 
         public AuthController(
             IMediator mediator,
             ILogger<AuthController> logger,
             IUserRepository userRepository,
             IPasswordHasher passwordHasher,
-            ISysFileRepository sysFileRepository)
+            ISysFileRepository sysFileRepository,
+            IAuthService authService)
         {
-            _mediator = mediator;
-            _logger = logger;
-            _userRepository = userRepository;
-            _passwordHasher = passwordHasher;
+            _mediator          = mediator;
+            _logger            = logger;
+            _userRepository    = userRepository;
+            _passwordHasher    = passwordHasher;
             _sysFileRepository = sysFileRepository;
+            _authService       = authService;
         }
 
         private int GetCurrentUserId() =>
@@ -99,38 +102,24 @@ namespace E_LaptopShop.Controllers
         /// <returns>JWT tokens và thông tin user mới</returns>
         [HttpPost("register")]
         [Tags(ApiTags.Authentication)]
-        [ProducesResponseType(typeof(ApiResponse<AuthResponseDto>), 200)]
+        [ProducesResponseType(typeof(ApiResponse<RegisterResponseDto>), 200)]
         [ProducesResponseType(typeof(ApiResponse<object>), 400)]
-        public async Task<ActionResult<ApiResponse<AuthResponseDto>>> Register([FromBody] RegisterRequestDto request)
+        public async Task<ActionResult<ApiResponse<RegisterResponseDto>>> Register([FromBody] RegisterRequestDto request)
         {
             try
             {
-                var command = new RegisterCommand
+                var result = await _mediator.Send(new RegisterCommand
                 {
-                    FirstName = request.FirstName,
-                    LastName = request.LastName,
-                    Email = request.Email,
-                    Password = request.Password,
-                    Phone = request.Phone,
-                    Gender = request.Gender,
-                    DateOfBirth = request.DateOfBirth
-                };
-
-                var result = await _mediator.Send(command);
-
-                var cookieOptions = new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = true, // HTTPS only
-                    SameSite = SameSiteMode.Strict,
-                    Expires = result.RefreshTokenExpiration
-                };
-
-                Response.Cookies.Append("refreshToken", result.RefreshToken, cookieOptions);
-
+                    FirstName   = request.FirstName,
+                    LastName    = request.LastName,
+                    Email       = request.Email,
+                    Password    = request.Password,
+                    Phone       = request.Phone,
+                    Gender      = request.Gender,
+                    DateOfBirth = request.DateOfBirth,
+                });
                 _logger.LogInformation("New user registered: {Email}", request.Email);
-
-                return Ok(ApiResponse<AuthResponseDto>.SuccessResponse(result, "Registration successful"));
+                return Ok(ApiResponse<RegisterResponseDto>.SuccessResponse(result, result.Message));
             }
             catch (InvalidOperationException ex)
             {
@@ -140,8 +129,83 @@ namespace E_LaptopShop.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during registration for {Email}", request.Email);
-                _logger.LogError(ex, "Have problems {Problems}", ex);
                 return BadRequest(ApiResponse<object>.ErrorResponse("Registration failed"));
+            }
+        }
+
+        /// <summary>
+        /// 🔍 Check Email Availability — kiểm tra email đã tồn tại chưa.
+        /// </summary>
+        [HttpGet("check-email")]
+        [AllowAnonymous]
+        [Tags(ApiTags.Authentication)]
+        public async Task<ActionResult<ApiResponse<object>>> CheckEmail([FromQuery] string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return BadRequest(ApiResponse<object>.ErrorResponse("Email không hợp lệ"));
+
+            var isUnique = await _userRepository.IsEmailUniqueAsync(email.Trim().ToLowerInvariant());
+            return Ok(ApiResponse<object>.SuccessResponse(new { available = isUnique }));
+        }
+
+        /// <summary>
+        /// ✅ Verify Email — xác minh email qua token từ link email.
+        /// Trả về JWT tokens để auto-login sau khi xác minh thành công.
+        /// </summary>
+        [HttpGet("verify-email")]
+        [AllowAnonymous]
+        [Tags(ApiTags.Authentication)]
+        public async Task<ActionResult<ApiResponse<AuthResponseDto>>> VerifyEmail([FromQuery] string token)
+        {
+            try
+            {
+                var svc = _authService;
+                var authResult = await svc.VerifyEmailAsync(token);
+                Response.Cookies.Append("refreshToken", authResult.RefreshToken, new CookieOptions
+                {
+                    HttpOnly = true, Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Expires  = authResult.RefreshTokenExpiration
+                });
+                return Ok(ApiResponse<AuthResponseDto>.SuccessResponse(authResult, "Email xác minh thành công! Chào mừng bạn."));
+            }
+            catch (KeyNotFoundException)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse("Link xác minh không hợp lệ hoặc đã hết hạn."));
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "LINK_EXPIRED")
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse("LINK_EXPIRED"));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Email verification failed");
+                return BadRequest(ApiResponse<object>.ErrorResponse("Xác minh thất bại."));
+            }
+        }
+
+        /// <summary>
+        /// 📧 Resend Verification Email — gửi lại email xác minh.
+        /// </summary>
+        [HttpPost("resend-verification")]
+        [AllowAnonymous]
+        [Tags(ApiTags.Authentication)]
+        public async Task<ActionResult<ApiResponse<object>>> ResendVerification([FromBody] ResendVerificationRequest request)
+        {
+            try
+            {
+                var svc = _authService;
+                await svc.ResendVerificationEmailAsync(request.Email);
+                return Ok(ApiResponse<object>.SuccessResponse(new { }, "Email xác minh đã được gửi lại."));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Resend verification failed for {Email}", request.Email);
+                return BadRequest(ApiResponse<object>.ErrorResponse("Gửi email thất bại."));
             }
         }
 
@@ -496,5 +560,10 @@ namespace E_LaptopShop.Controllers
                 return BadRequest(ApiResponse<object>.ErrorResponse("Token revocation failed"));
             }
         }
+    }
+
+    public class ResendVerificationRequest
+    {
+        public string Email { get; set; } = string.Empty;
     }
 }
