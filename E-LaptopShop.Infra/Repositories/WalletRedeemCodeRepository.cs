@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -22,14 +23,42 @@ namespace E_LaptopShop.Infra.Repositories
                 .Include(c => c.UsedByUser)
                 .FirstOrDefaultAsync(c => c.Code == code, ct);
 
-        public async Task<IEnumerable<WalletRedeemCode>> ListAsync(int pageNumber, int pageSize, CancellationToken ct = default)
-            => await _db.WalletRedeemCodes
-                .Include(c => c.UsedByUser)
-                .OrderByDescending(c => c.Id)
+        public async Task<WalletRedeemCode?> GetByIdAsync(int id, CancellationToken ct = default)
+            => await _db.WalletRedeemCodes.FindAsync(new object[] { id }, ct);
+
+        public async Task<IEnumerable<WalletRedeemCode>> ListAsync(
+            int pageNumber, int pageSize,
+            string? status = null,
+            decimal? minAmount = null,
+            decimal? maxAmount = null,
+            DateTime? from = null,
+            DateTime? to = null,
+            CancellationToken ct = default)
+        {
+            var now = DateTime.UtcNow;
+            var q = _db.WalletRedeemCodes.Include(c => c.UsedByUser).AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                q = status.ToLower() switch
+                {
+                    "used"    => q.Where(c => c.UsedByUserId != null),
+                    "active"  => q.Where(c => c.UsedByUserId == null && (c.ExpiresAt == null || c.ExpiresAt > now)),
+                    "expired" => q.Where(c => c.UsedByUserId == null && c.ExpiresAt != null && c.ExpiresAt <= now),
+                    _         => q,
+                };
+            }
+            if (minAmount.HasValue) q = q.Where(c => c.Amount >= minAmount.Value);
+            if (maxAmount.HasValue) q = q.Where(c => c.Amount <= maxAmount.Value);
+            if (from.HasValue)      q = q.Where(c => c.CreatedAt >= from.Value);
+            if (to.HasValue)        q = q.Where(c => c.CreatedAt <= to.Value.AddDays(1));
+
+            return await q
+                .OrderByDescending(c => c.CreatedAt)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
-                .AsNoTracking()
                 .ToListAsync(ct);
+        }
 
         public async Task<WalletRedeemCode> AddAsync(WalletRedeemCode entity, CancellationToken ct = default)
         {
@@ -47,5 +76,27 @@ namespace E_LaptopShop.Infra.Repositories
 
         public async Task<bool> CodeExistsAsync(string code, CancellationToken ct = default)
             => await _db.WalletRedeemCodes.AnyAsync(c => c.Code == code, ct);
+
+        public async Task DeleteAsync(int id, CancellationToken ct = default)
+        {
+            var entity = await _db.WalletRedeemCodes.FindAsync(new object[] { id }, ct);
+            if (entity != null)
+            {
+                _db.WalletRedeemCodes.Remove(entity);
+                await _db.SaveChangesAsync(ct);
+            }
+        }
+
+        public async Task<int> BulkDeleteAsync(IEnumerable<int> ids, CancellationToken ct = default)
+        {
+            var idList = ids.ToList();
+            var entities = await _db.WalletRedeemCodes
+                .Where(c => idList.Contains(c.Id) && c.UsedByUserId == null) // only delete unused
+                .ToListAsync(ct);
+            if (!entities.Any()) return 0;
+            _db.WalletRedeemCodes.RemoveRange(entities);
+            await _db.SaveChangesAsync(ct);
+            return entities.Count;
+        }
     }
 }

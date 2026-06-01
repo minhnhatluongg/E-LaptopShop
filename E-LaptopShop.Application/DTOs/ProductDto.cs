@@ -29,6 +29,7 @@ public class ProductDto
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public bool? IsActive { get; set; }
+    public bool HasGifts { get; set; }
 
     // --- Specs tóm tắt — hiển thị trên product card ---
     public string? Cpu { get; set; }

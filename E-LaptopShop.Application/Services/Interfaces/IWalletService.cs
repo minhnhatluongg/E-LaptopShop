@@ -1,5 +1,6 @@
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Domain.Enums;
+using System;
 
 namespace E_LaptopShop.Application.Services.Interfaces
 {
@@ -32,10 +33,16 @@ namespace E_LaptopShop.Application.Services.Interfaces
             int adminUserId, GenerateRedeemCodeDto dto, CancellationToken ct = default);
 
         Task<IEnumerable<WalletRedeemCodeDto>> ListRedeemCodesAsync(
-            int pageNumber = 1, int pageSize = 50, CancellationToken ct = default);
+            int pageNumber = 1, int pageSize = 100,
+            string? status = null,
+            decimal? minAmount = null, decimal? maxAmount = null,
+            DateTime? from = null, DateTime? to = null,
+            CancellationToken ct = default);
 
-        /// <summary>User nhập code → cộng vào ví. Throws nếu code không tồn tại/đã dùng/hết hạn.</summary>
         Task<WalletTransactionDto> RedeemCodeAsync(
             int userId, string code, CancellationToken ct = default);
+
+        Task DeleteRedeemCodeAsync(int id, CancellationToken ct = default);
+        Task<int> BulkDeleteRedeemCodesAsync(IEnumerable<int> ids, CancellationToken ct = default);
     }
 }

@@ -76,7 +76,7 @@ namespace E_LaptopShop.Application.Services.Implementations
         {
             Id                = g.Id,
             ProductId         = g.ProductId,
-            GiftProductId     = g.GiftProductId,
+            GiftProductId     = g.GiftProductId.GetValueOrDefault(),
             GiftProductName   = g.GiftProduct?.Name ?? $"Product#{g.GiftProductId}",
             GiftProductSlug   = g.GiftProduct?.Slug,
             GiftImageUrl      = g.GiftProduct?.ProductImages?

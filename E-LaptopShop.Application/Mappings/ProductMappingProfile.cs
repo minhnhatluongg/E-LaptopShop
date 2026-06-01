@@ -43,7 +43,9 @@ public class ProductMappingProfile : Profile
                     ? s.ProductReviews.Where(r => r.Rating != null).Average(r => (double)r.Rating!.Value)
                     : 0d))
             // Comments count — đếm ProductComments chưa bị xóa
-            .ForMember(d => d.TotalComments, o => o.MapFrom(s => s.ProductComments.Count(c => !c.IsDeleted)));
+            .ForMember(d => d.TotalComments, o => o.MapFrom(s => s.ProductComments.Count(c => !c.IsDeleted)))
+            .ForMember(d => d.HasGifts, o => o.MapFrom(s =>
+                s.ProductGifts.Any(pg => pg.IsActive && pg.GiftId != null)));
 
         CreateMap<CreateProductRequestDto, Product>()
             .ForMember(d => d.Id, o => o.Ignore())

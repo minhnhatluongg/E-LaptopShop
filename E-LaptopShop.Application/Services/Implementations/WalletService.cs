@@ -258,11 +258,26 @@ namespace E_LaptopShop.Application.Services.Implementations
         }
 
         public async Task<IEnumerable<WalletRedeemCodeDto>> ListRedeemCodesAsync(
-            int pageNumber = 1, int pageSize = 50, CancellationToken ct = default)
+            int pageNumber = 1, int pageSize = 100,
+            string? status = null, decimal? minAmount = null, decimal? maxAmount = null,
+            DateTime? from = null, DateTime? to = null,
+            CancellationToken ct = default)
         {
-            var items = await _codeRepo.ListAsync(pageNumber, pageSize, ct);
+            var items = await _codeRepo.ListAsync(pageNumber, pageSize, status, minAmount, maxAmount, from, to, ct);
             return items.Select(MapCode);
         }
+
+        public async Task DeleteRedeemCodeAsync(int id, CancellationToken ct = default)
+        {
+            var entity = await _codeRepo.GetByIdAsync(id, ct);
+            if (entity == null) return;
+            if (entity.UsedByUserId.HasValue)
+                throw new InvalidOperationException("Không thể xoá mã đã được sử dụng.");
+            await _codeRepo.DeleteAsync(id, ct);
+        }
+
+        public async Task<int> BulkDeleteRedeemCodesAsync(IEnumerable<int> ids, CancellationToken ct = default)
+            => await _codeRepo.BulkDeleteAsync(ids, ct);
 
         public async Task<WalletTransactionDto> RedeemCodeAsync(
             int userId, string code, CancellationToken ct = default)

@@ -108,6 +108,8 @@ public partial class ApplicationDbContext : DbContext
     public virtual DbSet<WalletTransaction> WalletTransactions { get; set; }
     public virtual DbSet<WarrantyCertificate> WarrantyCertificates { get; set; }
     public virtual DbSet<Showroom> Showrooms { get; set; }
+    public virtual DbSet<Gift> Gifts { get; set; }
+    public virtual DbSet<GiftDistribution> GiftDistributions { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

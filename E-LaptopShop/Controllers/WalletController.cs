@@ -176,15 +176,51 @@ namespace E_LaptopShop.Controllers
             }
         }
 
-        /// <summary>👑 [ADMIN] Danh sách mã (mới nhất trước).</summary>
+        /// <summary>👑 [ADMIN] Danh sách mã với filter (mới nhất trước).</summary>
         [HttpGet("codes")]
         [AdminOrManager]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<IEnumerable<WalletRedeemCodeDto>>>> ListCodes(
-            [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 100,
+            [FromQuery] string? status = null,
+            [FromQuery] decimal? minAmount = null,
+            [FromQuery] decimal? maxAmount = null,
+            [FromQuery] DateTime? from = null,
+            [FromQuery] DateTime? to = null,
+            CancellationToken ct = default)
         {
-            var list = await _walletService.ListRedeemCodesAsync(pageNumber, pageSize, ct);
+            var list = await _walletService.ListRedeemCodesAsync(
+                pageNumber, pageSize, status, minAmount, maxAmount, from, to, ct);
             return Ok(ApiResponse<IEnumerable<WalletRedeemCodeDto>>.SuccessResponse(list));
+        }
+
+        /// <summary>👑 [ADMIN] Xoá mã chưa sử dụng (single).</summary>
+        [HttpDelete("codes/{id:int}")]
+        [AdminOrManager]
+        [Tags(ApiTags.Admin)]
+        public async Task<ActionResult<ApiResponse<object>>> DeleteCode(int id, CancellationToken ct = default)
+        {
+            try
+            {
+                await _walletService.DeleteRedeemCodeAsync(id, ct);
+                return Ok(ApiResponse<object>.SuccessResponse(new { }, "Đã xoá mã"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>👑 [ADMIN] Xoá hàng loạt mã chưa sử dụng.</summary>
+        [HttpDelete("codes/bulk")]
+        [AdminOrManager]
+        [Tags(ApiTags.Admin)]
+        public async Task<ActionResult<ApiResponse<object>>> BulkDeleteCodes(
+            [FromBody] BulkDeleteCodesRequest request, CancellationToken ct = default)
+        {
+            var deleted = await _walletService.BulkDeleteRedeemCodesAsync(request.Ids, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(new { deleted }, $"Đã xoá {deleted} mã"));
         }
 
         /// <summary>👤 [CUSTOMER] Nhập code để cộng tiền vào ví.</summary>
@@ -204,5 +240,10 @@ namespace E_LaptopShop.Controllers
                 return BadRequest(ApiResponse<WalletTransactionDto>.ErrorResponse(ex.Message));
             }
         }
+    }
+
+    public class BulkDeleteCodesRequest
+    {
+        public List<int> Ids { get; set; } = new();
     }
 }

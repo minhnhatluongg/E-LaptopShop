@@ -40,5 +40,6 @@ namespace E_LaptopShop.Domain.Entities
         public virtual ICollection<ProductTagMap> ProductTagMaps { get; set; } = new List<ProductTagMap>();
         public virtual ICollection<Wishlist> Wishlists { get; set; } = new List<Wishlist>();
         public virtual ICollection<ProductVariant> ProductVariants { get; set; } = new List<ProductVariant>();
+        public virtual ICollection<ProductGift>   ProductGifts    { get; set; } = new List<ProductGift>();
     }
 }

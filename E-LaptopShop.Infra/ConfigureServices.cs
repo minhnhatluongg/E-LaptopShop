@@ -71,6 +71,11 @@ namespace E_LaptopShop.Infra
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IWarrantyService,
                                 E_LaptopShop.Application.Services.Implementations.WarrantyService>();
 
+            // Gifts catalog
+            services.AddScoped<IGiftRepository, GiftRepository>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IGiftService,
+                                E_LaptopShop.Application.Services.Implementations.GiftService>();
+
             // Email service (Resend)
             services.Configure<EmailSettings>(configuration.GetSection("EmailSettings"));
             services.AddHttpClient<IEmailService, ResendEmailService>();
