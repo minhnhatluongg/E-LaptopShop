@@ -45,6 +45,7 @@ namespace E_LaptopShop.Application
             services.AddScoped<IWalletService, WalletService>();
             services.AddScoped<IProductDetailService, ProductDetailService>();
             services.AddScoped<IProductGiftService, ProductGiftService>();
+            services.AddScoped<IBannerService, BannerService>();
             services.AddScoped<IInventoryService, InventoryService>();
 
             return services;
