@@ -1,10 +1,18 @@
-using AutoMapper;
 using E_LaptopShop.Application.DTOs;
+using E_LaptopShop.Application.Features.Banners.Commands.CreateBanner;
+using E_LaptopShop.Application.Features.Banners.Commands.DeleteBanner;
+using E_LaptopShop.Application.Features.Banners.Commands.SetBannerOrder;
+using E_LaptopShop.Application.Features.Banners.Commands.UpdateBanner;
+using E_LaptopShop.Application.Features.Banners.Queries.GetActiveBanners;
+using E_LaptopShop.Application.Features.Banners.Queries.GetAllBanners;
+using E_LaptopShop.Application.Features.Banners.Queries.GetBannerById;
+using E_LaptopShop.Application.Features.Banners.Queries.SuggestBannerText;
 using E_LaptopShop.Application.Models;
+using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Controllers.Api_version;
-using E_LaptopShop.Domain.Entities;
-using E_LaptopShop.Domain.Repositories;
 using E_LaptopShop.Helpers;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace E_LaptopShop.Controllers
@@ -12,28 +20,45 @@ namespace E_LaptopShop.Controllers
     [Route("api/v1/banners")]
     public class BannersController : ApiV1ControllerBase
     {
-        private readonly IBannerRepository _repo;
-        private readonly IMapper _mapper;
+        private readonly IMediator _mediator;
         private readonly ILogger<BannersController> _logger;
 
-        public BannersController(IBannerRepository repo, IMapper mapper, ILogger<BannersController> logger)
+        public BannersController(IMediator mediator, ILogger<BannersController> logger)
         {
-            _repo = repo;
-            _mapper = mapper;
-            _logger = logger;
+            _mediator = mediator;
+            _logger   = logger;
         }
 
-        /// <summary>🔓 [PUBLIC] Banner đang active theo vị trí (dùng cho carousel homepage).</summary>
+        // ── AI ────────────────────────────────────────────────────────────────
+
+        /// <summary>👑 [ADMIN] AI gợi ý tiêu đề/subtitle từ ảnh banner.</summary>
+        [HttpPost("ai-suggest")]
+        [AdminOrManager]
+        [Tags(ApiTags.Admin)]
+        public async Task<ActionResult<ApiResponse<AiBannerSuggestion>>> AiSuggest(
+            [FromBody] SuggestBannerRequest body, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(body?.ImageUrl))
+                return BadRequest(ApiResponse<AiBannerSuggestion>.ErrorResponse("ImageUrl bắt buộc"));
+
+            var result = await _mediator.Send(new SuggestBannerTextQuery { ImageUrl = body.ImageUrl }, ct);
+            return Ok(ApiResponse<AiBannerSuggestion>.SuccessResponse(result));
+        }
+
+        // ── Public ────────────────────────────────────────────────────────────
+
+        /// <summary>🔓 [PUBLIC] Banner active theo vị trí (carousel homepage).</summary>
         [HttpGet("active")]
+        [AllowAnonymous]
         [Tags(ApiTags.Public)]
         public async Task<ActionResult<ApiResponse<IEnumerable<BannerDto>>>> GetActive(
-            [FromQuery] string position = "HOMEPAGE_TOP",
-            CancellationToken ct = default)
+            [FromQuery] string position = "HOMEPAGE_TOP", CancellationToken ct = default)
         {
-            var banners = await _repo.GetActiveByPositionAsync(position, ct);
-            return Ok(ApiResponse<IEnumerable<BannerDto>>.SuccessResponse(
-                _mapper.Map<IEnumerable<BannerDto>>(banners)));
+            var result = await _mediator.Send(new GetActiveBannersQuery { Position = position }, ct);
+            return Ok(ApiResponse<IEnumerable<BannerDto>>.SuccessResponse(result));
         }
+
+        // ── Admin ─────────────────────────────────────────────────────────────
 
         /// <summary>👑 [ADMIN] Toàn bộ banner (kể cả inactive).</summary>
         [HttpGet]
@@ -41,10 +66,8 @@ namespace E_LaptopShop.Controllers
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<IEnumerable<BannerDto>>>> GetAll(CancellationToken ct)
         {
-            var all = await _repo.GetAllAsync(ct);
-            var ordered = all.OrderBy(b => b.DisplayOrder);
-            return Ok(ApiResponse<IEnumerable<BannerDto>>.SuccessResponse(
-                _mapper.Map<IEnumerable<BannerDto>>(ordered)));
+            var result = await _mediator.Send(new GetAllBannersQuery(), ct);
+            return Ok(ApiResponse<IEnumerable<BannerDto>>.SuccessResponse(result));
         }
 
         /// <summary>👑 [ADMIN] Chi tiết một banner.</summary>
@@ -53,9 +76,9 @@ namespace E_LaptopShop.Controllers
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> GetById(int id, CancellationToken ct)
         {
-            var banner = await _repo.GetByIdAsync(id, ct);
-            if (banner == null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
-            return Ok(ApiResponse<BannerDto>.SuccessResponse(_mapper.Map<BannerDto>(banner)));
+            var result = await _mediator.Send(new GetBannerByIdQuery { Id = id }, ct);
+            if (result is null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
+            return Ok(ApiResponse<BannerDto>.SuccessResponse(result));
         }
 
         /// <summary>👑 [ADMIN] Tạo banner mới.</summary>
@@ -67,11 +90,21 @@ namespace E_LaptopShop.Controllers
         {
             try
             {
-                var entity = _mapper.Map<Banner>(dto);
-                entity.CreatedAt = DateTime.UtcNow;
-                var saved = await _repo.AddAsync(entity, ct);
-                return CreatedAtAction(nameof(GetById), new { id = saved.Id },
-                    ApiResponse<BannerDto>.SuccessResponse(_mapper.Map<BannerDto>(saved)));
+                var result = await _mediator.Send(new CreateBannerCommand
+                {
+                    Title        = dto.Title,
+                    Subtitle     = dto.Subtitle,
+                    ImageUrl     = dto.ImageUrl,
+                    LinkUrl      = dto.LinkUrl,
+                    Position     = dto.Position ?? "HOMEPAGE_TOP",
+                    DisplayOrder = dto.DisplayOrder,
+                    StartsAt     = dto.StartsAt,
+                    EndsAt       = dto.EndsAt,
+                    IsActive     = dto.IsActive,
+                    StyleConfig  = dto.StyleConfig,
+                }, ct);
+                return CreatedAtAction(nameof(GetById), new { id = result.Id },
+                    ApiResponse<BannerDto>.SuccessResponse(result, "Tạo banner thành công"));
             }
             catch (Exception ex)
             {
@@ -87,12 +120,23 @@ namespace E_LaptopShop.Controllers
         public async Task<ActionResult<ApiResponse<BannerDto>>> Update(
             int id, [FromBody] UpdateBannerDto dto, CancellationToken ct)
         {
-            var existing = await _repo.GetByIdAsync(id, ct);
-            if (existing == null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
+            var result = await _mediator.Send(new UpdateBannerCommand
+            {
+                Id           = id,
+                Title        = dto.Title,
+                Subtitle     = dto.Subtitle,
+                ImageUrl     = dto.ImageUrl,
+                LinkUrl      = dto.LinkUrl,
+                Position     = dto.Position,
+                DisplayOrder = dto.DisplayOrder,
+                StartsAt     = dto.StartsAt,
+                EndsAt       = dto.EndsAt,
+                IsActive     = dto.IsActive,
+                StyleConfig  = dto.StyleConfig,
+            }, ct);
 
-            _mapper.Map(dto, existing);
-            var saved = await _repo.UpdateAsync(existing, ct);
-            return Ok(ApiResponse<BannerDto>.SuccessResponse(_mapper.Map<BannerDto>(saved)));
+            if (result is null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
+            return Ok(ApiResponse<BannerDto>.SuccessResponse(result));
         }
 
         /// <summary>👑 [ADMIN] Xoá banner.</summary>
@@ -101,22 +145,27 @@ namespace E_LaptopShop.Controllers
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<int>>> Delete(int id, CancellationToken ct)
         {
-            var ok = await _repo.DeleteAsync(id, ct);
-            return Ok(new ApiResponse<int> { Success = ok, Data = id, Message = ok ? "Deleted" : "Not found" });
+            var ok = await _mediator.Send(new DeleteBannerCommand { Id = id }, ct);
+            return Ok(new ApiResponse<int>
+            {
+                Success = ok,
+                Data    = id,
+                Message = ok ? "Deleted" : "Banner not found",
+            });
         }
 
-        /// <summary>👑 [ADMIN] Đổi thứ tự nhanh (swap DisplayOrder).</summary>
+        /// <summary>👑 [ADMIN] Đổi thứ tự nhanh.</summary>
         [HttpPut("{id:int}/order")]
         [AdminOrManager]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> SetOrder(
             int id, [FromQuery] int order, CancellationToken ct)
         {
-            var banner = await _repo.GetByIdAsync(id, ct);
-            if (banner == null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
-            banner.DisplayOrder = order;
-            var saved = await _repo.UpdateAsync(banner, ct);
-            return Ok(ApiResponse<BannerDto>.SuccessResponse(_mapper.Map<BannerDto>(saved)));
+            var result = await _mediator.Send(new SetBannerOrderCommand { Id = id, Order = order }, ct);
+            if (result is null) return NotFound(ApiResponse<BannerDto>.ErrorResponse("Banner not found"));
+            return Ok(ApiResponse<BannerDto>.SuccessResponse(result));
         }
     }
+
+    public record SuggestBannerRequest(string ImageUrl);
 }

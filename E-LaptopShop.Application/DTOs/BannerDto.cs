@@ -15,6 +15,7 @@ namespace E_LaptopShop.Application.DTOs
         public DateTime? EndsAt { get; set; }
         public bool IsActive { get; set; }
         public DateTime CreatedAt { get; set; }
+        public string? StyleConfig { get; set; }
     }
 
     public class CreateBannerDto
@@ -28,6 +29,7 @@ namespace E_LaptopShop.Application.DTOs
         public DateTime? StartsAt { get; set; }
         public DateTime? EndsAt { get; set; }
         public bool IsActive { get; set; } = true;
+        public string? StyleConfig { get; set; }
     }
 
     public class UpdateBannerDto
@@ -42,5 +44,6 @@ namespace E_LaptopShop.Application.DTOs
         public DateTime? StartsAt { get; set; }
         public DateTime? EndsAt { get; set; }
         public bool? IsActive { get; set; }
+        public string? StyleConfig { get; set; }
     }
 }

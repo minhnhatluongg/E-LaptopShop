@@ -26,4 +26,7 @@ public partial class Banner
     public bool IsActive { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>JSON blob chứa toàn bộ style config cho banner builder.</summary>
+    public string? StyleConfig { get; set; }
 }

@@ -1,4 +1,5 @@
-﻿using E_LaptopShop.Application.Models;
+﻿using System;
+using E_LaptopShop.Application.Models;
 using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Entities;
 using E_LaptopShop.Domain.Repositories;
@@ -61,6 +62,13 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IProductGiftRepository, ProductGiftRepository>();
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.ILoyaltyService,
                                 E_LaptopShop.Infra.Services.LoyaltyService>();
+
+            // AI Vision (Claude) — HttpClient có timeout 30s
+            services.AddHttpClient<E_LaptopShop.Application.Services.Interfaces.IAiVisionService,
+                                    E_LaptopShop.Infra.Services.AiVisionService>(c =>
+            {
+                c.Timeout = TimeSpan.FromSeconds(30);
+            });
 
             services.AddScoped<IOrderHistoryRepository, OrderHistoryRepository>();
             services.AddScoped<IReturnRequestRepository, ReturnRequestRepository>();
