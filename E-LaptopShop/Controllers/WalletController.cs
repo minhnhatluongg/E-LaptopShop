@@ -6,6 +6,8 @@ using E_LaptopShop.Controllers.Api_version;
 using E_LaptopShop.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -76,7 +78,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Xem ví của bất kỳ user nào.
         /// </summary>
         [HttpGet("user/{userId:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<WalletDto>>> GetUserWallet(int userId, CancellationToken ct)
         {
@@ -96,7 +98,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Nạp tiền vào ví user.
         /// </summary>
         [HttpPost("topup")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<WalletTransactionDto>>> TopUp(
             [FromBody] TopUpWalletDto dto, CancellationToken ct)
@@ -117,7 +119,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Điều chỉnh số dư ví (dương = cộng, âm = trừ).
         /// </summary>
         [HttpPost("adjust")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<WalletTransactionDto>>> Adjust(
             [FromBody] AdjustWalletDto dto, CancellationToken ct)
@@ -138,7 +140,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Khoá / mở khoá ví user.
         /// </summary>
         [HttpPut("user/{userId:int}/lock")]
-        [AdminOnly]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<WalletDto>>> SetLock(
             int userId, [FromBody] LockWalletDto dto, CancellationToken ct)
@@ -160,7 +162,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Generate N mã quà tặng (mệnh giá cố định).</summary>
         [HttpPost("codes/generate")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<IEnumerable<WalletRedeemCodeDto>>>> GenerateCodes(
             [FromBody] GenerateRedeemCodeDto dto, CancellationToken ct)
@@ -178,7 +180,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Danh sách mã với filter (mới nhất trước).</summary>
         [HttpGet("codes")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<IEnumerable<WalletRedeemCodeDto>>>> ListCodes(
             [FromQuery] int pageNumber = 1,
@@ -197,7 +199,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Xoá mã chưa sử dụng (single).</summary>
         [HttpDelete("codes/{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<object>>> DeleteCode(int id, CancellationToken ct = default)
         {
@@ -214,7 +216,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Xoá hàng loạt mã chưa sử dụng.</summary>
         [HttpDelete("codes/bulk")]
-        [AdminOrManager]
+        [HasPermission(Permissions.WalletManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<object>>> BulkDeleteCodes(
             [FromBody] BulkDeleteCodesRequest request, CancellationToken ct = default)

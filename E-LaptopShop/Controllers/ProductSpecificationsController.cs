@@ -13,6 +13,8 @@ using System.Threading.Tasks;
 
 using E_LaptopShop.Helpers;
 using E_LaptopShop.Controllers.Api_version;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers;
 
@@ -64,7 +66,7 @@ public class ProductSpecificationsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Tạo spec sản phẩm mới
     /// </summary>
     [HttpPost("CreateSpecification")]
-    [AdminOrManager]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<ProductSpecificationDto>>> Create([FromBody] CreateProductSpecificationCommand command)
     {
@@ -79,7 +81,7 @@ public class ProductSpecificationsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Cập nhật spec sản phẩm
     /// </summary>
     [HttpPut("UpdateSpecification/{id}")]
-    [AdminOrManager]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<ProductSpecificationDto>>> Update(int id, [FromBody] UpdateProductSpecificationCommand command)
     {
@@ -94,7 +96,7 @@ public class ProductSpecificationsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Xóa spec sản phẩm
     /// </summary>
     [HttpDelete("DeleteSpecification/{id}")]
-    [AdminOnly]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<int>>> Delete(int id)
     {

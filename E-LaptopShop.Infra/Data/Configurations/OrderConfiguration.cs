@@ -39,6 +39,7 @@ namespace E_LaptopShop.Infra.Data.Configurations
             builder.Property(o => o.PaidDate).HasColumnType("datetime");
 
             builder.Property(o => o.Notes).HasMaxLength(1000);
+            builder.Property(o => o.IdempotencyKey).HasMaxLength(64).IsUnicode(false);
 
             builder.Property(o => o.CreatedAt)
                    .HasColumnType("datetime")
@@ -50,6 +51,10 @@ namespace E_LaptopShop.Infra.Data.Configurations
             // Indexes
             builder.HasIndex(o => o.OrderNumber).IsUnique().HasDatabaseName("UX_Orders_OrderNumber");
             builder.HasIndex(o => o.UserId).HasDatabaseName("IX_Orders_UserId");
+            builder.HasIndex(o => new { o.UserId, o.IdempotencyKey })
+                   .IsUnique()
+                   .HasFilter("[IdempotencyKey] IS NOT NULL")
+                   .HasDatabaseName("UX_Orders_User_IdempotencyKey");
             builder.HasIndex(o => o.Status).HasDatabaseName("IX_Orders_Status");
             builder.HasIndex(o => o.OrderDate).HasDatabaseName("IX_Orders_OrderDate");
 

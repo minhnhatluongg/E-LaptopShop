@@ -12,6 +12,9 @@ using E_LaptopShop.Controllers.Api_version;
 using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Api.Controllers
 {
@@ -60,7 +63,7 @@ namespace E_LaptopShop.Api.Controllers
         }
 
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.BrandsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(typeof(ApiResponse<BrandDto>), 201)]
         [ProducesResponseType(typeof(ApiResponse<object>), 400)]
@@ -76,7 +79,7 @@ namespace E_LaptopShop.Api.Controllers
         }
 
         [HttpPut("{id}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.BrandsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(typeof(ApiResponse<BrandDto>), 200)]
         [ProducesResponseType(typeof(ApiResponse<object>), 400)]
@@ -95,7 +98,7 @@ namespace E_LaptopShop.Api.Controllers
         }
 
         [HttpDelete("{id}")]
-        [AdminOnly]
+        [HasPermission(Permissions.BrandsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(204)]
         [ProducesResponseType(404)]

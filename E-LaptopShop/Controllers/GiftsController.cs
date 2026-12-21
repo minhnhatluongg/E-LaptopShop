@@ -19,6 +19,8 @@ using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -40,7 +42,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Danh sách quà tặng catalog</summary>
         [HttpGet]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage)]
         public async Task<ActionResult<ApiResponse<IEnumerable<GiftDto>>>> GetAll(
             [FromQuery] bool activeOnly = false, CancellationToken ct = default)
         {
@@ -60,7 +62,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Tạo quà tặng mới</summary>
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage)]
         public async Task<ActionResult<ApiResponse<GiftDto>>> Create([FromBody] UpsertGiftDto dto, CancellationToken ct = default)
         {
             try
@@ -89,7 +91,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Cập nhật quà tặng</summary>
         [HttpPut("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage)]
         public async Task<ActionResult<ApiResponse<GiftDto>>> Update(int id, [FromBody] UpsertGiftDto dto, CancellationToken ct = default)
         {
             try
@@ -122,7 +124,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Xoá quà tặng</summary>
         [HttpDelete("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage)]
         public async Task<ActionResult<ApiResponse<object>>> Delete(int id, CancellationToken ct = default)
         {
             await _mediator.Send(new DeleteGiftCommand { Id = id }, ct);
@@ -143,7 +145,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Gán quà tặng cho sản phẩm</summary>
         [HttpPost("by-product/{productId:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage, Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<object>>> AddToProduct(
             int productId, [FromBody] AddProductGiftRequest req, CancellationToken ct = default)
         {
@@ -160,7 +162,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Xoá quà tặng khỏi sản phẩm</summary>
         [HttpDelete("product-gift/{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage, Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<object>>> RemoveFromProduct(int id, CancellationToken ct = default)
         {
             await _mediator.Send(new RemoveProductGiftCommand { Id = id }, ct);
@@ -171,7 +173,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>[ADMIN] Thống kê quà tặng theo tháng / quý</summary>
         [HttpGet("stats")]
-        [AdminOrManager]
+        [HasPermission(Permissions.GiftsManage)]
         public async Task<ActionResult<ApiResponse<GiftStatsDto>>> GetStats(
             [FromQuery] int year = 0, CancellationToken ct = default)
         {

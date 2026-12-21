@@ -26,7 +26,7 @@ namespace E_LaptopShop.Application.Services.Interfaces
         // Comments
         Task<List<ProductCommentDto>> GetCommentsAsync(int productId, CancellationToken ct = default);
         Task<ProductCommentDto> AddCommentAsync(int userId, CreateProductCommentDto dto, CancellationToken ct = default);
-        Task<int> DeleteCommentAsync(int currentUserId, string currentUserRole, int commentId, CancellationToken ct = default);
+        Task<int> DeleteCommentAsync(int currentUserId, bool canModerate, int commentId, CancellationToken ct = default);
 
         // Reviews
         Task<List<ProductReviewDto>> GetReviewsAsync(int productId, CancellationToken ct = default);
@@ -37,6 +37,6 @@ namespace E_LaptopShop.Application.Services.Interfaces
         /// </summary>
         Task<ProductReviewDto> AddReviewAsync(int userId, CreateProductReviewDto dto, CancellationToken ct = default);
 
-        Task<int> DeleteReviewAsync(int currentUserId, string currentUserRole, int reviewId, CancellationToken ct = default);
+        Task<int> DeleteReviewAsync(int currentUserId, bool canModerate, int reviewId, CancellationToken ct = default);
     }
 }

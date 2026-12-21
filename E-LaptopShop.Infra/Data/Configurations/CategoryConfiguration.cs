@@ -51,6 +51,14 @@ namespace E_LaptopShop.Infra.Data.Configurations
                    .HasForeignKey(c => c.ParentId)
                    .OnDelete(DeleteBehavior.Restrict);
 
+            // Nhóm ngành hàng (null = laptop)
+            builder.HasOne(c => c.Group)
+                   .WithMany(g => g.Categories)
+                   .HasForeignKey(c => c.GroupId)
+                   .OnDelete(DeleteBehavior.Restrict)
+                   .HasConstraintName("FK_Categories_ProductGroups");
+            builder.HasIndex(c => c.GroupId).HasDatabaseName("IX_Categories_GroupId");
+
             // Soft-delete global filter
             builder.HasQueryFilter(c => !c.IsDeleted);
 

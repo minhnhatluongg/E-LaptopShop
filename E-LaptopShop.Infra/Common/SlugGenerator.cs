@@ -40,6 +40,8 @@ namespace E_LaptopShop.Infra.Common
         private static string ToSlugCore(string s)
         {
             if (string.IsNullOrWhiteSpace(s)) return "n-a";
+            // "đ/Đ" không phải chữ có dấu kết hợp nên RemoveDiacritics không tách được: đổi tay, kẻo "đồ hoạ" → "o-hoa"
+            s = s.Replace('đ', 'd').Replace('Đ', 'D');
             s = RemoveDiacritics(s).ToLowerInvariant();
             s = NonWord.Replace(s, "");
             s = s.Replace(' ', '-');

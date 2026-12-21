@@ -13,6 +13,8 @@ namespace E_LaptopShop.Application.DTOs.QueryParams___forGetAll
         // ---- FILTERS ----
         public int? Id { get; set; }
         public int? ParentId { get; set; }
+        /// <summary>Lọc theo GroupId đang lưu của danh mục.</summary>
+        public int? GroupId { get; set; }
         public string? Name { get; set; }
         public string? Slug { get; set; }
         public string? Description { get; set; }
@@ -47,6 +49,7 @@ namespace E_LaptopShop.Application.DTOs.QueryParams___forGetAll
 
             if (Id <= 0) Id = null;
             if (ParentId <= 0) ParentId = null;
+            if (GroupId <= 0) GroupId = null;
 
             Name = NormalizeOrNull(Name);
             Slug = NormalizeOrNull(Slug);

@@ -6,6 +6,8 @@ using E_LaptopShop.Domain.Repositories;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -44,7 +46,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: xem tất cả yêu cầu hoàn trả ────────────────────────────
         [HttpGet]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ReturnsManage)]
         public async Task<IActionResult> GetAll(
             [FromQuery] string? status,
             [FromQuery] int page = 1,
@@ -57,7 +59,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: cập nhật trạng thái yêu cầu ────────────────────────────
         [HttpPut("{id:int}/status")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ReturnsManage)]
         public async Task<IActionResult> UpdateStatus(
             int id,
             [FromBody] UpdateReturnRequestStatusCommand command,

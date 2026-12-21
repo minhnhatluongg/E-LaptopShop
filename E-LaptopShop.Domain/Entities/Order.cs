@@ -28,6 +28,8 @@ namespace E_LaptopShop.Domain.Entities
         public DateTime? PaidDate { get; set; }
 
         public string? Notes { get; set; }
+        /// <summary>Khóa chống tạo trùng đơn (header Idempotency-Key), duy nhất theo người đặt.</summary>
+        public string? IdempotencyKey { get; set; }
         public string? TrackingNumber { get; set; }
         public string? CancelReason { get; set; }
         public DateTime? EstimatedDelivery { get; set; }

@@ -12,6 +12,9 @@ using E_LaptopShop.Controllers.Api_version;
 using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Controllers
 {
@@ -40,7 +43,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Thêm gift cho 1 product.</summary>
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage, Permissions.GiftsManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<ProductGiftDto>>> Add(
             [FromBody] AddProductGiftCommand command, CancellationToken ct)
@@ -67,7 +70,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Xóa gift khỏi product.</summary>
         [HttpDelete("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage, Permissions.GiftsManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<int>>> Delete(int id, CancellationToken ct)
         {
@@ -82,7 +85,7 @@ namespace E_LaptopShop.Controllers
         /// Idempotent — bỏ qua các cặp đã tồn tại.
         /// </summary>
         [HttpPost("bulk")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage, Permissions.GiftsManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BulkAddGiftsResult>>> BulkAdd(
             [FromBody] BulkAddGiftsCommand command, CancellationToken ct)

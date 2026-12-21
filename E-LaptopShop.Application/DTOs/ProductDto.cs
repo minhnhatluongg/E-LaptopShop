@@ -44,6 +44,31 @@ public class ProductDto
     public double AverageRating { get; set; }
     public int TotalReviews { get; set; }
     public int TotalComments { get; set; }
+
+    // ── Nhóm hàng, giá bán, biến thể (cộng thêm — server tính; màn cũ bỏ qua được) ──
+    // Sản phẩm có biến thể: Price = giá niêm yết của biến thể mặc định, Discount = % chính xác (không làm tròn)
+    // để công thức cũ Price × (1 − Discount/100) ra đúng FinalPrice. FinalPrice là số tiền tính khi đặt hàng.
+    public string? GroupCode { get; set; }
+    public string? GroupName { get; set; }
+    public bool IsFeatured { get; set; }
+    public decimal ListPrice { get; set; }
+    public decimal FinalPrice { get; set; }
+    /// <summary>Phần trăm giảm để hiển thị (số nguyên).</summary>
+    public int DiscountPercent { get; set; }
+    public bool IsOnSale { get; set; }
+    /// <summary>Đang bán và còn hàng (không trả số tồn nội bộ ngoài InStock cũ).</summary>
+    public bool IsAvailable { get; set; }
+    /// <summary>SKU của biến thể mặc định (nếu có).</summary>
+    public string? Sku { get; set; }
+    public int? DefaultVariantId { get; set; }
+    public bool HasVariants { get; set; }
+    public int VariantCount { get; set; }
+    /// <summary>Các biến thể có giá khác nhau → hiển thị "Từ {FinalPrice}".</summary>
+    public bool PriceFrom { get; set; }
+    /// <summary>Thông số ngắn cho thẻ sản phẩm, theo cấu hình ShowOnCard của nhóm.</summary>
+    public List<string> SpecSummary { get; set; } = new();
+    /// <summary>Chỉ có ở chi tiết theo id và batch.</summary>
+    public List<ProductVariantPublicDto>? Variants { get; set; }
 }
 public class CreateProductRequestDto
 {

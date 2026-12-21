@@ -95,7 +95,7 @@ namespace E_LaptopShop.Infra.Repositories
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException("Error creating order item", ex);
+                throw new InvalidOperationException($"Error creating order item: {ex.GetBaseException().Message}", ex);
             }
         }
 

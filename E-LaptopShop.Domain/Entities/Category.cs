@@ -16,6 +16,10 @@ namespace E_LaptopShop.Domain.Entities
 
         // Hierarchy
         public int? ParentId { get; set; }
+
+        /// <summary>Nhóm ngành hàng. Null được hiểu là nhóm mặc định (laptop). Danh mục con cùng nhóm với cha.</summary>
+        public int? GroupId { get; set; }
+        public virtual ProductGroup? Group { get; set; }
         public Category? Parent { get; set; }
         public ICollection<Category> Children { get; set; } = new List<Category>();
 

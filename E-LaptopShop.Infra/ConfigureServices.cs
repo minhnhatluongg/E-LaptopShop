@@ -62,6 +62,33 @@ namespace E_LaptopShop.Infra
             services.AddScoped<IProductGiftRepository, ProductGiftRepository>();
             services.AddScoped<E_LaptopShop.Application.Services.Interfaces.ILoyaltyService,
                                 E_LaptopShop.Infra.Services.LoyaltyService>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.INotificationService,
+                                E_LaptopShop.Infra.Services.NotificationService>();
+
+            // Phân quyền theo vai trò (bảng RolePermissions) + nhật ký thao tác quản trị
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IAuditLogger,
+                                E_LaptopShop.Infra.Services.AuditLogger>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IPermissionService,
+                                E_LaptopShop.Infra.Services.PermissionService>();
+
+            // Kho: tồn kho, kiểm kho, nhà cung cấp, phiếu nhập
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IInventoryAdminService,
+                                E_LaptopShop.Infra.Services.InventoryAdminService>();
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IPurchasingService,
+                                E_LaptopShop.Infra.Services.PurchasingService>();
+
+            // Blog
+            services.AddScoped<E_LaptopShop.Application.Services.Interfaces.IPostService,
+                                E_LaptopShop.Infra.Services.PostService>();
+
+            // Bán hàng đa nhóm: đơn vị bán (sản phẩm/biến thể), giỏ, đặt hàng nguyên tử
+            services.AddScoped<ISellableUnitResolver, E_LaptopShop.Infra.Services.Commerce.SellableUnitResolver>();
+            services.AddScoped<ICartService, E_LaptopShop.Infra.Services.Commerce.CartService>();
+            services.AddScoped<IOrderPlacementService, E_LaptopShop.Infra.Services.Commerce.OrderPlacementService>();
+            services.AddScoped<ICatalogService, E_LaptopShop.Infra.Services.Commerce.CatalogService>();
+            // Quản trị catalog đa nhóm: nhóm, bộ thuộc tính, thuộc tính, thông số, biến thể, giá; quy tắc nhóm của danh mục
+            services.AddScoped<IAdminCatalogService, E_LaptopShop.Infra.Services.Commerce.AdminCatalogService>();
+            services.AddScoped<ICategoryGroupPolicy, E_LaptopShop.Infra.Services.Commerce.CategoryGroupPolicy>();
 
             // AI Vision (Claude) — HttpClient có timeout 30s
             services.AddHttpClient<E_LaptopShop.Application.Services.Interfaces.IAiVisionService,

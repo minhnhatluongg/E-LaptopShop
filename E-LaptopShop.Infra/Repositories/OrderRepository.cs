@@ -149,7 +149,8 @@ namespace E_LaptopShop.Infra.Repositories
             }
             catch (Exception ex)
             {
-                throw new InvalidOperationException("Error creating order", ex);
+                // Surface lý do thật (DB constraint / schema) thay vì nuốt mất inner exception
+                throw new InvalidOperationException($"Error creating order: {ex.GetBaseException().Message}", ex);
             }
         }
 

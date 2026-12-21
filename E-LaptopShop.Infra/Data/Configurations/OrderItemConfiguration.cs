@@ -23,6 +23,15 @@ namespace E_LaptopShop.Infra.Data.Configurations
             builder.Property(oi => oi.SerialNumber).HasMaxLength(100);
             builder.Property(oi => oi.Status).HasMaxLength(50).HasDefaultValue("Pending");
             builder.Property(oi => oi.Notes).HasMaxLength(500);
+            builder.Property(oi => oi.ProductName).HasMaxLength(200);
+            builder.Property(oi => oi.VariantName).HasMaxLength(200);
+            builder.Property(oi => oi.ListPrice).HasColumnType("decimal(18,2)");
+            builder.HasOne(oi => oi.Variant)
+                   .WithMany()
+                   .HasForeignKey(oi => oi.VariantId)
+                   .OnDelete(DeleteBehavior.Restrict)
+                   .HasConstraintName("FK_OrderItems_ProductVariants");
+            builder.HasIndex(oi => oi.VariantId).HasDatabaseName("IX_OrderItems_VariantId");
 
             // Order relationship is configured in OrderConfiguration (HasMany side)
 

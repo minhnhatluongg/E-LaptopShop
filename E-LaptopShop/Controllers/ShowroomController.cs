@@ -9,6 +9,8 @@ using E_LaptopShop.Application.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -30,7 +32,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: tất cả (kể cả inactive) ────────────────────────────────
         [HttpGet("all")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ShowroomsManage)]
         public async Task<IActionResult> GetAll(CancellationToken ct)
         {
             var result = await _mediator.Send(new GetAllShowroomsQuery(), ct);
@@ -38,7 +40,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpGet("{id:int}")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ShowroomsManage)]
         public async Task<IActionResult> GetById(int id, CancellationToken ct)
         {
             var result = await _mediator.Send(new GetShowroomByIdQuery { Id = id }, ct);
@@ -49,7 +51,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: tạo mới ─────────────────────────────────────────────────
         [HttpPost]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ShowroomsManage)]
         public async Task<IActionResult> Create([FromBody] CreateShowroomCommand command, CancellationToken ct)
         {
             var result = await _mediator.Send(command, ct);
@@ -58,7 +60,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: cập nhật ────────────────────────────────────────────────
         [HttpPut("{id:int}")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ShowroomsManage)]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateShowroomCommand command, CancellationToken ct)
         {
             command.Id = id;
@@ -68,7 +70,7 @@ namespace E_LaptopShop.Controllers
 
         // ── Admin: xóa ─────────────────────────────────────────────────────
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = "Admin,Manager")]
+        [HasPermission(Permissions.ShowroomsManage)]
         public async Task<IActionResult> Delete(int id, CancellationToken ct)
         {
             await _mediator.Send(new DeleteShowroomCommand { Id = id }, ct);

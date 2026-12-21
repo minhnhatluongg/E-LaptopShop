@@ -32,6 +32,27 @@ namespace E_LaptopShop.Application.DTOs
         public int TotalReviews { get; set; }
         public int TotalComments { get; set; }
         public Dictionary<int, int> RatingBreakdown { get; set; } = new();
+
+        // ── Nhóm hàng, giá bán, biến thể, thông số có cấu trúc (cộng thêm) ──
+        public string? GroupCode { get; set; }
+        public string? GroupName { get; set; }
+        public string? BrandSlug { get; set; }
+        public bool IsFeatured { get; set; }
+        public List<CategoryCrumbDto> Breadcrumb { get; set; } = new();
+        public decimal ListPrice { get; set; }
+        public decimal FinalPrice { get; set; }
+        public int DiscountPercent { get; set; }
+        public bool IsOnSale { get; set; }
+        public bool IsAvailable { get; set; }
+        public string? Sku { get; set; }
+        public int? DefaultVariantId { get; set; }
+        public bool HasVariants { get; set; }
+        public List<ProductVariantPublicDto> Variants { get; set; } = new();
+        /// <summary>Các trục chọn phiên bản (Màu sắc, Switch...).</summary>
+        public List<VariantAxisDto> VariantAxes { get; set; } = new();
+        /// <summary>Thông số theo bộ thuộc tính của nhóm (laptop cũ: lấy từ Specification khi chưa có).</summary>
+        public List<ProductSpecItemDto> Specs { get; set; } = new();
+        public List<string> SpecSummary { get; set; } = new();
     }
 
     /// <summary>Đánh giá (rating) — chỉ user đã mua sản phẩm này mới được tạo.</summary>

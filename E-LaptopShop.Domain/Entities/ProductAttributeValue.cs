@@ -12,6 +12,8 @@ public partial class ProductAttributeValue
     public string Value { get; set; } = null!;
 
     public int DisplayOrder { get; set; }
+    /// <summary>Khóa ổn định dùng trong bộ lọc (không dấu). Null với dữ liệu cũ: API dùng Id.</summary>
+    public string? Slug { get; set; }
 
     public virtual ProductAttribute Attribute { get; set; } = null!;
 

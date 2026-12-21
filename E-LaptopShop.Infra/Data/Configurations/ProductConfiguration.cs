@@ -52,6 +52,8 @@ namespace E_LaptopShop.Infra.Data.Configurations
             builder.HasIndex(p => p.BrandId);
             builder.HasIndex(p => p.IsActive);
 
+            builder.Property(p => p.IsFeatured).HasDefaultValue(false);
+
             // Relationships
             builder.HasOne(p => p.Category)
                    .WithMany(c => c.Products)

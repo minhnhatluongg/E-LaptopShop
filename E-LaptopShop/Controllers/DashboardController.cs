@@ -5,6 +5,9 @@ using E_LaptopShop.Helpers;
 using E_LaptopShop.Infra;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Controllers
 {
@@ -25,7 +28,7 @@ namespace E_LaptopShop.Controllers
         // ─────────────────────────────────────────────────────────────────────
         /// <summary>👑 [ADMIN] Dashboard overview: summary + monthly + quarterly + status + top products</summary>
         [HttpGet("overview")]
-        [AdminOrManager]
+        [HasPermission(Permissions.DashboardView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<DashboardOverviewDto>>> GetOverview(
             [FromQuery] int? year = null,
@@ -283,7 +286,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 Revenue chart — flexible date range + category + groupBy.</summary>
         [HttpGet("chart/revenue")]
-        [AdminOrManager]
+        [HasPermission(Permissions.DashboardView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<MultiSeriesChartDto>>> RevenueChart(
             [FromQuery] ChartQuery q, CancellationToken ct = default)
@@ -302,7 +305,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 Orders count chart — flexible date range + category + groupBy.</summary>
         [HttpGet("chart/orders")]
-        [AdminOrManager]
+        [HasPermission(Permissions.DashboardView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<MultiSeriesChartDto>>> OrdersChart(
             [FromQuery] ChartQuery q, CancellationToken ct = default)
@@ -321,7 +324,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 New users chart — flexible date range + groupBy.</summary>
         [HttpGet("chart/users")]
-        [AdminOrManager]
+        [HasPermission(Permissions.DashboardView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<MultiSeriesChartDto>>> UsersChart(
             [FromQuery] ChartQuery q, CancellationToken ct = default)
@@ -340,7 +343,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 Top products — flexible date range + category.</summary>
         [HttpGet("chart/top-products")]
-        [AdminOrManager]
+        [HasPermission(Permissions.DashboardView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<List<TopProductDto>>>> TopProductsChart(
             [FromQuery] ChartQuery q, CancellationToken ct = default)

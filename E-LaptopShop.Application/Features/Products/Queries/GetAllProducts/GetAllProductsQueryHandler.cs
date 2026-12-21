@@ -1,39 +1,53 @@
-﻿using AutoMapper;
 using E_LaptopShop.Application.Common.Pagination;
 using E_LaptopShop.Application.DTOs;
-using E_LaptopShop.Application.DTOs.QueryParams;
 using E_LaptopShop.Application.Services.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace E_LaptopShop.Application.Features.Products.Queries.GetAllProducts;
+
+/// <summary>
+/// Danh sách sản phẩm đa nhóm (giữ tham số và dạng phản hồi cũ, cộng thêm nhóm/thuộc tính/giá bán cuối).
+/// Logic ở <see cref="ICatalogService.SearchProductsAsync"/>.
+/// </summary>
 public class GetAllProductsQueryHandler : IRequestHandler<GetAllProductsQuery, PagedResult<ProductDto>>
 {
-    private readonly IProductService _productService;
+    private readonly ICatalogService _catalog;
     private readonly ILogger<GetAllProductsQueryHandler> _logger;
-    private readonly IMapper _mapper;
 
-    public GetAllProductsQueryHandler(
-        IMapper mapper,
-        IProductService productService,
-        ILogger<GetAllProductsQueryHandler> logger)
+    public GetAllProductsQueryHandler(ICatalogService catalog, ILogger<GetAllProductsQueryHandler> logger)
     {
-        _productService = productService;
+        _catalog = catalog;
         _logger = logger;
-        _mapper = mapper;
     }
 
-    public async Task<PagedResult<ProductDto>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
+    public Task<PagedResult<ProductDto>> Handle(GetAllProductsQuery request, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Handling GetAllProductsQuery - Search: {Search}, CategoryId: {CategoryId}",
-            request.Search, request.CategoryId);
+        _logger.LogInformation("GetAllProducts group={Group} category={CategoryId} search={Search} staff={Staff}",
+            request.Group, request.CategoryId, request.Search, request.CallerIsStaff);
 
-        var queryParams= _mapper.Map<ProductQueryParams>(request);
-        queryParams.ValidateAndNormalize();
-        queryParams.ValidateBusinessRules();
-        
-        return await _productService.GetAllProductsAsync(queryParams, cancellationToken);
+        return _catalog.SearchProductsAsync(new CatalogProductSearch
+        {
+            Group = request.Group,
+            CategoryId = request.CategoryId,
+            IncludeSubcategories = request.IncludeSubcategories,
+            BrandId = request.BrandId,
+            Search = request.Search,
+            MinPrice = request.MinPrice,
+            MaxPrice = request.MaxPrice,
+            FinalPriceMin = request.FinalPriceMin,
+            FinalPriceMax = request.FinalPriceMax,
+            InStock = request.InStock,
+            OnSale = request.OnSale,
+            IsActive = request.IsActive,
+            MinDiscount = request.MinDiscount,
+            MaxDiscount = request.MaxDiscount,
+            Attr = request.Attr ?? new List<string>(),
+            SortBy = request.SortBy,
+            IsAscending = request.IsAscending,
+            PageNumber = request.PageNumber,
+            PageSize = request.PageSize,
+            CallerIsStaff = request.CallerIsStaff,
+        }, cancellationToken);
     }
 }

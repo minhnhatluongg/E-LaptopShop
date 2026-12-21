@@ -14,6 +14,8 @@ using E_LaptopShop.Application.Common.Pagination;
 
 using E_LaptopShop.Helpers;
 using E_LaptopShop.Controllers.Api_version;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers;
 
@@ -58,7 +60,7 @@ public class CategoriesController : ApiV1ControllerBase
     /// 👑 [ADMIN] Tạo danh mục mới
     /// </summary>
     [HttpPost]
-    [AdminOrManager]
+    [HasPermission(Permissions.CategoriesManage)]
     [Tags(ApiTags.Admin)]
     [ProducesResponseType(typeof(ApiResponse<CategoryDto>), StatusCodes.Status201Created)]
     public async Task<ActionResult<ApiResponse<CategoryDto>>> Create(
@@ -76,7 +78,7 @@ public class CategoriesController : ApiV1ControllerBase
     /// 👑 [ADMIN] Cập nhật danh mục
     /// </summary>
     [HttpPut("{id:int}")]
-    [AdminOrManager]
+    [HasPermission(Permissions.CategoriesManage)]
     [Tags(ApiTags.Admin)]
     [ProducesResponseType(typeof(ApiResponse<CategoryDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -94,7 +96,7 @@ public class CategoriesController : ApiV1ControllerBase
     /// 👑 [ADMIN] Xóa danh mục
     /// </summary>
     [HttpDelete("{id:int}")]
-    [AdminOnly]
+    [HasPermission(Permissions.CategoriesManage)]
     [Tags(ApiTags.Admin)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

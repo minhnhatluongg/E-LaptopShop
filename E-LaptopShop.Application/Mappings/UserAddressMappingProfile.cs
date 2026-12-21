@@ -23,7 +23,7 @@ namespace E_LaptopShop.Application.Mappings
                 .ForMember(d => d.DeletedAt, opt => opt.MapFrom(s => (DateTimeOffset?)null))
                 .ForMember(d => d.IsDefault, opt => opt.MapFrom(s => s.IsDefault))
                 .ForMember(d => d.CreatedAt, opt => opt.MapFrom(s => DateTime.UtcNow))
-                .ForMember(d => d.UpdatedAt, opt => opt.MapFrom(s => DateTime.UtcNow));
+                .ForMember(d => d.UpdatedAt, opt => opt.MapFrom(s => (DateTimeOffset?)DateTimeOffset.UtcNow));
 
             CreateMap<UpdateUserAddressCommand, UserAddress>()
                 .ForMember(d => d.Id, o => o.Ignore())
@@ -36,7 +36,9 @@ namespace E_LaptopShop.Application.Mappings
                 .ForMember(d => d.IsDefault, o => o.Ignore());
 
             CreateMap<UserAddress, UserAddressDto>()
-                .ForMember(d => d.IsDefault, o => o.MapFrom(s => s.IsDefault));
+                .ForMember(d => d.IsDefault, o => o.MapFrom(s => s.IsDefault))
+                // Entity dùng DateTimeOffset?, DTO dùng DateTime? → chuyển đổi tường minh tránh lỗi mapping.
+                .ForMember(d => d.UpdatedAt, o => o.MapFrom(s => s.UpdatedAt.HasValue ? s.UpdatedAt.Value.DateTime : (DateTime?)null));
         }
     }
 }

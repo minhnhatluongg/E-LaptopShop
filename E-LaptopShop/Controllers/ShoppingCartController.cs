@@ -1,4 +1,6 @@
-﻿using E_LaptopShop.Application.DTOs;
+﻿using E_LaptopShop.Application.Common.Exceptions;
+using E_LaptopShop.Application.DTOs;
+using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Application.Features.ShoppingCart.Commands.ClearCart;
 using E_LaptopShop.Application.Features.ShoppingCart.Commands.CreateShoppingCard;
 using E_LaptopShop.Application.Features.ShoppingCart.Commands.RemoveFromCart;
@@ -20,10 +22,30 @@ namespace E_LaptopShop.Controllers
     public class ShoppingCartController : ApiV1ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly ICartService _cart;
 
-        public ShoppingCartController(IMediator mediator)
+        public ShoppingCartController(IMediator mediator, ICartService cart)
         {
             _mediator = mediator;
+            _cart = cart;
+        }
+
+        /// <summary>
+        /// Gộp giỏ khách (localStorage) vào giỏ tài khoản sau khi đăng nhập.
+        /// Mỗi dòng được kiểm tra lại ở server (đang bán, biến thể hợp lệ, tồn); dòng không gộp được hoặc bị giảm
+        /// số lượng nằm trong <c>issues</c> kèm lý do. Gọi lại với cùng dữ liệu không vượt quá tồn.
+        /// </summary>
+        [HttpPost("merge")]
+        public async Task<ActionResult<ApiResponse<CartMergeResultDto>>> MergeGuestCart(
+            [FromBody] List<CartLineInput> items, CancellationToken ct)
+        {
+            if (items == null)
+                return BadRequest(ApiResponse<CartMergeResultDto>.ErrorResponse("Danh sách sản phẩm không hợp lệ."));
+            if (items.Count > 100)
+                return BadRequest(ApiResponse<CartMergeResultDto>.ErrorResponse("Tối đa 100 dòng mỗi lần gộp."));
+            var result = await _cart.MergeAsync(GetUserId(), items, ct);
+            return Ok(ApiResponse<CartMergeResultDto>.SuccessResponse(result,
+                result.Issues.Count == 0 ? "Đã gộp giỏ hàng" : "Đã gộp giỏ hàng, một số sản phẩm cần xem lại"));
         }
 
 
@@ -100,6 +122,7 @@ namespace E_LaptopShop.Controllers
 
                 return Ok(ApiResponse<ShoppingCartItemDto>.SuccessResponse(cartItem, "Item added to cart successfully"));
             }
+            catch (AppException) { throw; } // 409 OUT_OF_STOCK / 422 ... → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<ShoppingCartItemDto>.ErrorResponse(ex.Message));
@@ -129,13 +152,14 @@ namespace E_LaptopShop.Controllers
 
                 return Ok(ApiResponse<ShoppingCartItemDto>.SuccessResponse(cartItem, "Cart item updated successfully"));
             }
+            catch (AppException) { throw; } // 409 OUT_OF_STOCK / 422 ... → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<ShoppingCartItemDto>.ErrorResponse(ex.Message));
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<ShoppingCartItemDto>.ErrorResponse(ex.Message));
             }
             catch (Exception ex)
             {
@@ -167,7 +191,7 @@ namespace E_LaptopShop.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<bool>.ErrorResponse(ex.Message));
             }
             catch (Exception ex)
             {

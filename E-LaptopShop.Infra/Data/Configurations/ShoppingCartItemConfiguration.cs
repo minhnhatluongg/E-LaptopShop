@@ -26,6 +26,21 @@ namespace E_LaptopShop.Infra.Data.Configurations
                    .WithMany(p => p.ShoppingCartItems)
                    .HasForeignKey(sci => sci.ProductId)
                    .HasConstraintName("FK_ShoppingCartItems_Products");
+
+            builder.HasOne(sci => sci.Variant)
+                   .WithMany()
+                   .HasForeignKey(sci => sci.VariantId)
+                   .OnDelete(DeleteBehavior.Restrict)
+                   .HasConstraintName("FK_ShoppingCartItems_ProductVariants");
+            builder.HasIndex(sci => sci.VariantId).HasDatabaseName("IX_ShoppingCartItems_VariantId");
+            builder.HasIndex(sci => sci.ShoppingCartId, "IX_ShoppingCartItems_ShoppingCartId");
+            // Hai biến thể khác nhau là hai dòng; cùng sản phẩm + biến thể thì gộp số lượng
+            builder.HasIndex(sci => new { sci.ShoppingCartId, sci.ProductId }, "UX_ShoppingCartItems_Cart_Product_NoVariant")
+                   .IsUnique()
+                   .HasFilter("[VariantId] IS NULL");
+            builder.HasIndex(sci => new { sci.ShoppingCartId, sci.VariantId }, "UX_ShoppingCartItems_Cart_Variant")
+                   .IsUnique()
+                   .HasFilter("[VariantId] IS NOT NULL");
         }
     }
 }

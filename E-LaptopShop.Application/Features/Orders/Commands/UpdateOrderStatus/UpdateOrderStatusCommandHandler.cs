@@ -1,4 +1,5 @@
 using AutoMapper;
+using E_LaptopShop.Application.Common.Exceptions;
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Enums;
@@ -16,10 +17,11 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
         private readonly IOrderRepository        _orderRepository;
         private readonly IOrderItemRepository    _orderItemRepository;
         private readonly IOrderHistoryRepository _historyRepository;
-        private readonly IInventoryService       _inventoryService;
+        private readonly IOrderPlacementService  _placement;
         private readonly IWalletService          _walletService;
         private readonly ILoyaltyService         _loyaltyService;
         private readonly IWarrantyService        _warrantyService;
+        private readonly INotificationService    _notificationService;
         private readonly IMapper                 _mapper;
         private readonly ILogger<UpdateOrderStatusCommandHandler> _logger;
 
@@ -27,20 +29,22 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
             IOrderRepository orderRepository,
             IOrderItemRepository orderItemRepository,
             IOrderHistoryRepository historyRepository,
-            IInventoryService inventoryService,
+            IOrderPlacementService placement,
             IWalletService walletService,
             ILoyaltyService loyaltyService,
             IWarrantyService warrantyService,
+            INotificationService notificationService,
             IMapper mapper,
             ILogger<UpdateOrderStatusCommandHandler> logger)
         {
             _orderRepository     = orderRepository;
             _orderItemRepository = orderItemRepository;
             _historyRepository   = historyRepository;
-            _inventoryService    = inventoryService;
+            _placement           = placement;
             _walletService       = walletService;
             _loyaltyService      = loyaltyService;
             _warrantyService     = warrantyService;
+            _notificationService = notificationService;
             _mapper              = mapper;
             _logger              = logger;
         }
@@ -58,6 +62,23 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
 
             // Validate status transition
             ValidateStatusTransition(currentStatus, request.Status);
+
+            // Giành quyền chuyển trạng thái nguyên tử (UPDATE ... WHERE Status = trạng thái vừa đọc).
+            // Hai admin cùng thao tác: chỉ một người thắng, người kia nhận 409 → không hoàn kho/hoàn tiền hai lần.
+            var claimed = request.Status == OrderStatus.Cancelled
+                ? await _placement.CancelAndReleaseAsync(
+                    request.OrderId, new[] { currentStatus.ToString() }, request.UpdatedBy,
+                    appendNote: null,
+                    releaseNote: $"Hoàn kho — Admin hủy đơn #{order.OrderNumber}",
+                    cancelReason: request.CancelReason,
+                    ct: cancellationToken)
+                : await _placement.TryTransitionStatusAsync(
+                    request.OrderId, new[] { currentStatus.ToString() }, request.Status.ToString(),
+                    request.UpdatedBy, cancellationToken);
+            if (!claimed)
+                throw new ConflictException(
+                    "Đơn hàng vừa được cập nhật bởi người khác. Vui lòng tải lại trước khi đổi trạng thái.",
+                    new { request.OrderId, ExpectedStatus = currentStatus.ToString() }, "ORDER_STATUS_CHANGED");
 
             // Cập nhật order status + logistics fields
             order = await _orderRepository.UpdateStatusAsync(
@@ -95,12 +116,14 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
         private void ValidateStatusTransition(OrderStatus currentStatus, OrderStatus newStatus)
         {
             // Define valid status transitions
+            // Cho phép admin "đẩy nhanh" đơn tới các trạng thái sau (forward jump),
+            // ví dụ Confirmed → Completed, mà vẫn giữ các nhánh huỷ / trả / hoàn tiền.
             var validTransitions = new Dictionary<OrderStatus, List<OrderStatus>>
             {
-                [OrderStatus.Pending] = new() { OrderStatus.Confirmed, OrderStatus.Cancelled },
-                [OrderStatus.Confirmed] = new() { OrderStatus.Processing, OrderStatus.Cancelled },
-                [OrderStatus.Processing] = new() { OrderStatus.Shipped, OrderStatus.Cancelled },
-                [OrderStatus.Shipped] = new() { OrderStatus.Delivered },
+                [OrderStatus.Pending] = new() { OrderStatus.Confirmed, OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Delivered, OrderStatus.Completed, OrderStatus.Cancelled },
+                [OrderStatus.Confirmed] = new() { OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Delivered, OrderStatus.Completed, OrderStatus.Cancelled },
+                [OrderStatus.Processing] = new() { OrderStatus.Shipped, OrderStatus.Delivered, OrderStatus.Completed, OrderStatus.Cancelled },
+                [OrderStatus.Shipped] = new() { OrderStatus.Delivered, OrderStatus.Completed, OrderStatus.Returned },
                 [OrderStatus.Delivered] = new() { OrderStatus.Completed, OrderStatus.Returned },
                 [OrderStatus.Completed] = new() { OrderStatus.Returned },
                 [OrderStatus.Cancelled] = new() { }, // No transitions from cancelled
@@ -199,8 +222,68 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
                 case OrderStatus.Delivered:
                     await HandleOrderDelivered(order, cancellationToken);
                     break;
+                case OrderStatus.Completed:
+                    // Nếu admin đẩy thẳng tới Hoàn thành (bỏ qua Delivered) thì vẫn
+                    // cộng điểm + sinh bảo hành. Các thao tác này idempotent nên không bị double.
+                    await HandleOrderDelivered(order, cancellationToken);
+                    break;
+            }
+
+            // Thông báo cho khách hàng mỗi khi đơn đổi trạng thái (không áp dụng đơn khách vãng lai).
+            await NotifyCustomerStatusChangeAsync(order, request.Status, cancellationToken);
+        }
+
+        private async Task NotifyCustomerStatusChangeAsync(
+            Domain.Entities.Order order, OrderStatus newStatus, CancellationToken ct)
+        {
+            if (order.UserId is not int userId) return; // đơn guest — không có tài khoản để nhận
+
+            var body = newStatus switch
+            {
+                OrderStatus.Confirmed  => "Đơn hàng của bạn đã được xác nhận và đang chuẩn bị.",
+                OrderStatus.Processing => "Đơn hàng của bạn đang được xử lý.",
+                OrderStatus.Shipped    => string.IsNullOrWhiteSpace(order.TrackingNumber)
+                    ? "Đơn hàng của bạn đang được giao."
+                    : $"Đơn hàng của bạn đang được giao (mã vận đơn: {order.TrackingNumber}).",
+                OrderStatus.Delivered  => "Đơn hàng đã được giao thành công. Cảm ơn bạn đã mua sắm!",
+                OrderStatus.Completed  => "Đơn hàng đã hoàn thành. Cảm ơn bạn đã mua sắm tại LaptopShop!",
+                OrderStatus.Cancelled  => string.IsNullOrWhiteSpace(order.CancelReason)
+                    ? "Đơn hàng của bạn đã bị huỷ."
+                    : $"Đơn hàng của bạn đã bị huỷ: {order.CancelReason}",
+                OrderStatus.Returned   => "Yêu cầu trả hàng của bạn đã được ghi nhận.",
+                OrderStatus.Refunded   => "Đơn hàng của bạn đã được hoàn tiền.",
+                _ => $"Đơn hàng của bạn đã chuyển sang trạng thái: {StatusLabelVi(newStatus)}.",
+            };
+
+            try
+            {
+                await _notificationService.SendToUserAsync(userId, new DTOs.SendNotificationRequestDto
+                {
+                    Title = $"Cập nhật đơn hàng #{order.OrderNumber}",
+                    Body  = body,
+                    Type  = "Order",
+                    Url   = "/account/orders",
+                }, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[UpdateStatus] Notify customer failed for Order#{OrderId}", order.Id);
             }
         }
+
+        private static string StatusLabelVi(OrderStatus s) => s switch
+        {
+            OrderStatus.Pending    => "Chờ xác nhận",
+            OrderStatus.Confirmed  => "Đã xác nhận",
+            OrderStatus.Processing => "Đang xử lý",
+            OrderStatus.Shipped    => "Đang giao",
+            OrderStatus.Delivered  => "Đã giao",
+            OrderStatus.Completed  => "Hoàn thành",
+            OrderStatus.Cancelled  => "Đã huỷ",
+            OrderStatus.Returned   => "Đã trả",
+            OrderStatus.Refunded   => "Đã hoàn tiền",
+            _ => s.ToString(),
+        };
 
         private async Task HandleOrderConfirmed(Domain.Entities.Order order, CancellationToken cancellationToken)
         {
@@ -212,26 +295,8 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.UpdateOrderStatus
 
         private async Task HandleOrderCancelled(Domain.Entities.Order order, CancellationToken cancellationToken)
         {
-            // Hoàn kho cho từng item
-            var items = await _orderItemRepository.GetByOrderIdAsync(order.Id, cancellationToken);
-            foreach (var item in items)
-            {
-                var (ok, newStock, msg) = await _inventoryService.AddStockAsync(
-                    item.ProductId,
-                    item.Quantity,
-                    order.Id,
-                    $"Hoàn kho — Admin hủy đơn #{order.OrderNumber}",
-                    cancellationToken);
-
-                if (ok)
-                    _logger.LogInformation("[UpdateStatus] Restored stock ProductId={ProductId} Qty={Qty} NewStock={Stock}",
-                        item.ProductId, item.Quantity, newStock);
-                else
-                    _logger.LogWarning("[UpdateStatus] Restore stock failed ProductId={ProductId}: {Msg}",
-                        item.ProductId, msg);
-            }
-
-            // Hoàn tiền ví nếu đã thanh toán qua ví
+            // Kho đã được hoàn theo sổ kho của đơn trong CancelAndReleaseAsync (cùng transaction với đổi trạng thái).
+            // Tới đây nghĩa là lời gọi này đã thắng → hoàn tiền ví đúng một lần.
             var isWalletPayment = order.PaymentMethod?.Trim().ToLower() == "wallet";
             if (isWalletPayment && order.IsPaid && order.UserId != null)
             {

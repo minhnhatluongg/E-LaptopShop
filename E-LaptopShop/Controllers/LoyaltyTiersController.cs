@@ -10,6 +10,9 @@ using E_LaptopShop.Helpers;
 using E_LaptopShop.Infra;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Controllers
 {
@@ -40,7 +43,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Cập nhật 1 tier (partial — chỉ field gửi lên).</summary>
         [HttpPut("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.LoyaltyManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<LoyaltyTierDto>>> Update(
             int id, [FromBody] UpdateLoyaltyTierDto dto, CancellationToken ct)
@@ -64,7 +67,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Tạo tier mới (vd thêm Kim Cương).</summary>
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.LoyaltyManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<LoyaltyTierDto>>> Create(
             [FromBody] LoyaltyTierDto dto, CancellationToken ct)

@@ -20,8 +20,9 @@ namespace E_LaptopShop.Application.Features.UserAddress.Validations
             RuleFor(x => x.AddressLine).NotEmpty().MaximumLength(255);
 
             RuleFor(x => x.City).NotEmpty().MaximumLength(100);
-            RuleFor(x => x.District).NotEmpty().MaximumLength(100);
-            RuleFor(x => x.Ward).NotEmpty().MaximumLength(100);
+            // District/Ward không bắt buộc — sau sát nhập hành chính, cấp Quận/Huyện đã bỏ.
+            RuleFor(x => x.District).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.District));
+            RuleFor(x => x.Ward).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.Ward));
 
             RuleFor(x => x.CountryCode).NotEmpty().MaximumLength(10);
             RuleFor(x => x.PostalCode).MaximumLength(20);

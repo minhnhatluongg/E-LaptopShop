@@ -60,7 +60,7 @@ namespace E_LaptopShop.Application.Services.Implementations
                     ProductId      = item.ProductId,
                     UserId         = order.UserId,
                     SerialNumber   = item.SerialNumber,
-                    ProductName    = item.Product?.Name ?? $"Sản phẩm #{item.ProductId}",
+                    ProductName    = WarrantyProductName(item),
                     PurchaseDate   = order.OrderDate,
                     WarrantyMonths = DEFAULT_WARRANTY_MONTHS,
                     StartDate      = startDate,
@@ -105,6 +105,15 @@ namespace E_LaptopShop.Application.Services.Implementations
         }
 
         // ── Helpers ───────────────────────────────────────────────────────────
+
+        /// <summary>Tên trên phiếu bảo hành: snapshot lúc đặt (tên + phiên bản), fallback tên sản phẩm hiện tại.</summary>
+        private static string WarrantyProductName(Domain.Entities.OrderItem item)
+        {
+            var name = !string.IsNullOrWhiteSpace(item.ProductName) ? item.ProductName!
+                     : item.Product?.Name ?? $"Sản phẩm #{item.ProductId}";
+            if (!string.IsNullOrWhiteSpace(item.VariantName)) name = $"{name} ({item.VariantName})";
+            return name.Length > 255 ? name[..255] : name;
+        }
 
         private static string GenerateWarrantyCode()
         {

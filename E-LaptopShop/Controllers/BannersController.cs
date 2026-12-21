@@ -14,6 +14,8 @@ using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -33,7 +35,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] AI gợi ý tiêu đề/subtitle từ ảnh banner.</summary>
         [HttpPost("ai-suggest")]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<AiBannerSuggestion>>> AiSuggest(
             [FromBody] SuggestBannerRequest body, CancellationToken ct)
@@ -62,7 +64,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Toàn bộ banner (kể cả inactive).</summary>
         [HttpGet]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<IEnumerable<BannerDto>>>> GetAll(CancellationToken ct)
         {
@@ -72,7 +74,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Chi tiết một banner.</summary>
         [HttpGet("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> GetById(int id, CancellationToken ct)
         {
@@ -83,7 +85,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Tạo banner mới.</summary>
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> Create(
             [FromBody] CreateBannerDto dto, CancellationToken ct)
@@ -115,7 +117,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Cập nhật banner.</summary>
         [HttpPut("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> Update(
             int id, [FromBody] UpdateBannerDto dto, CancellationToken ct)
@@ -141,7 +143,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Xoá banner.</summary>
         [HttpDelete("{id:int}")]
-        [AdminOnly]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<int>>> Delete(int id, CancellationToken ct)
         {
@@ -156,7 +158,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Đổi thứ tự nhanh.</summary>
         [HttpPut("{id:int}/order")]
-        [AdminOrManager]
+        [HasPermission(Permissions.BannersManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<BannerDto>>> SetOrder(
             int id, [FromQuery] int order, CancellationToken ct)

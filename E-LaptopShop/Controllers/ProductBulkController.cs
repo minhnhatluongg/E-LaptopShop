@@ -5,6 +5,9 @@ using E_LaptopShop.Application.Models;
 using E_LaptopShop.Controllers.Api_version;
 using E_LaptopShop.Helpers;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Controllers
 {
@@ -38,7 +41,7 @@ namespace E_LaptopShop.Controllers
         /// BackgroundService xử lý ngầm và push SignalR khi xong.
         /// </summary>
         [HttpPost("bulk")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(typeof(ApiResponse<BulkJobStartedDto>), 202)]
         [ProducesResponseType(typeof(ApiResponse<object>), 400)]
@@ -102,7 +105,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Xem trạng thái job theo JobId.</summary>
         [HttpGet("bulk/jobs/{jobId}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage)]
         [Tags(ApiTags.Admin)]
         public ActionResult<ApiResponse<BulkJobStatusDto>> GetJobStatus(string jobId)
         {
@@ -130,7 +133,7 @@ namespace E_LaptopShop.Controllers
 
         /// <summary>👑 [ADMIN] Lịch sử jobs của user hiện tại.</summary>
         [HttpGet("bulk/jobs")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsManage)]
         [Tags(ApiTags.Admin)]
         public ActionResult<ApiResponse<IEnumerable<BulkJobStatusDto>>> GetMyJobs()
         {

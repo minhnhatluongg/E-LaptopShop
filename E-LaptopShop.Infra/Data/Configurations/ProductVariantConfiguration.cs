@@ -18,6 +18,28 @@ namespace E_LaptopShop.Infra.Data.Configurations
             builder.Property(pv => pv.CostPrice).HasColumnType("decimal(18,2)");
             builder.Property(pv => pv.Barcode).HasMaxLength(80);
             builder.Property(pv => pv.IsActive).HasDefaultValue(true);
+            builder.Property(pv => pv.Name).HasMaxLength(200);
+            builder.Property(pv => pv.IsDefault).HasDefaultValue(false);
+            builder.Property(pv => pv.DisplayOrder).HasDefaultValue(0);
+            builder.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_ProductVariants_Price", "[Price] >= 0");
+                t.HasCheckConstraint("CK_ProductVariants_CompareAtPrice", "[CompareAtPrice] IS NULL OR [CompareAtPrice] >= [Price]");
+            });
+
+            // Barcode duy nhất khi có; mỗi sản phẩm tối đa một biến thể mặc định
+            builder.HasIndex(pv => pv.Barcode, "UX_ProductVariants_Barcode")
+                   .IsUnique()
+                   .HasFilter("[Barcode] IS NOT NULL");
+            builder.HasIndex(pv => pv.ProductId, "UX_ProductVariants_Product_Default")
+                   .IsUnique()
+                   .HasFilter("[IsDefault] = 1");
+
+            builder.HasOne(pv => pv.Image)
+                   .WithMany()
+                   .HasForeignKey(pv => pv.ImageId)
+                   .OnDelete(DeleteBehavior.ClientSetNull)
+                   .HasConstraintName("FK_ProductVariants_ProductImages");
 
             builder.Property(pv => pv.CreatedAt)
                    .HasDefaultValueSql("(sysutcdatetime())");

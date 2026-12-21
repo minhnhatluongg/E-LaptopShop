@@ -8,105 +8,90 @@ using Microsoft.Extensions.Logging;
 
 namespace E_LaptopShop.Application.Features.Orders.Commands.CancelOrder
 {
+    /// <summary>
+    /// Hủy đơn (khách hoặc admin). Đổi trạng thái có điều kiện + hoàn kho theo sổ kho trong một transaction,
+    /// nên hủy hai lần / hủy đồng thời chỉ có một lần thắng: không hoàn kho hai lần, không hoàn tiền ví hai lần.
+    /// </summary>
     public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand, OrderDto>
     {
-        private readonly IOrderRepository      _orderRepository;
-        private readonly IOrderItemRepository  _orderItemRepository;
-        private readonly IInventoryService     _inventoryService;
-        private readonly IWalletService        _walletService;
-        private readonly IMapper               _mapper;
+        /// <summary>Giữ quy tắc cũ của CanCancelAsync: chỉ hủy được khi đang chờ xác nhận hoặc đã xác nhận.</summary>
+        private static readonly string[] CancellableStatuses =
+            { OrderStatus.Pending.ToString(), OrderStatus.Confirmed.ToString() };
+
+        private readonly IOrderRepository        _orderRepository;
+        private readonly IOrderHistoryRepository _historyRepository;
+        private readonly IOrderPlacementService  _placement;
+        private readonly IWalletService          _walletService;
+        private readonly IMapper                 _mapper;
         private readonly ILogger<CancelOrderCommandHandler> _logger;
 
         public CancelOrderCommandHandler(
             IOrderRepository orderRepository,
-            IOrderItemRepository orderItemRepository,
-            IInventoryService inventoryService,
+            IOrderHistoryRepository historyRepository,
+            IOrderPlacementService placement,
             IWalletService walletService,
             IMapper mapper,
             ILogger<CancelOrderCommandHandler> logger)
         {
-            _orderRepository     = orderRepository;
-            _orderItemRepository = orderItemRepository;
-            _inventoryService    = inventoryService;
-            _walletService       = walletService;
-            _mapper              = mapper;
-            _logger              = logger;
+            _orderRepository   = orderRepository;
+            _historyRepository = historyRepository;
+            _placement         = placement;
+            _walletService     = walletService;
+            _mapper            = mapper;
+            _logger            = logger;
         }
 
         public async Task<OrderDto> Handle(CancelOrderCommand request, CancellationToken cancellationToken)
         {
-            // 1. Lấy order + kiểm tra tồn tại
             var order = await _orderRepository.GetByIdAsync(request.OrderId, cancellationToken);
             if (order == null)
                 throw new KeyNotFoundException($"Order with ID {request.OrderId} not found");
 
-            // 2. Kiểm tra quyền hủy
             if (!request.IsAdminCancel && order.UserId != request.UserId)
                 throw new UnauthorizedAccessException("Bạn không có quyền hủy đơn hàng này.");
 
-            // 3. Kiểm tra có thể hủy không
-            var canCancel = await _orderRepository.CanCancelAsync(request.OrderId, cancellationToken);
-            if (!canCancel)
-            {
-                var currentStatus = Enum.Parse<OrderStatus>(order.Status);
-                throw new InvalidOperationException(
-                    $"Không thể hủy đơn hàng ở trạng thái {currentStatus}.");
-            }
+            var oldStatus = order.Status;
+            var reason    = string.IsNullOrWhiteSpace(request.Reason) ? "Người dùng yêu cầu hủy" : request.Reason.Trim();
+            var won = await _placement.CancelAndReleaseAsync(
+                request.OrderId, CancellableStatuses, request.UserId.ToString(),
+                appendNote:  $"Cancelled: {reason}",
+                releaseNote: $"Hoàn kho — hủy đơn #{order.OrderNumber}",
+                cancelReason: reason,
+                ct: cancellationToken);
 
-            // 4. Cập nhật trạng thái order → Cancelled
-            var reason      = string.IsNullOrWhiteSpace(request.Reason) ? "Người dùng yêu cầu hủy" : request.Reason;
-            order.Status    = OrderStatus.Cancelled.ToString();
-            order.Notes     = string.IsNullOrEmpty(order.Notes)
-                ? $"Cancelled: {reason}"
-                : $"{order.Notes}\nCancelled: {reason}";
-            order.UpdatedAt = DateTime.UtcNow;
-            order.UpdatedBy = request.UserId.ToString();
-            await _orderRepository.UpdateAsync(order, cancellationToken);
+            if (!won)
+            {
+                // Trạng thái hiện tại sau khi yêu cầu khác đã đổi (thực thể đã được nạp lại)
+                var fresh = await _orderRepository.GetByIdAsync(request.OrderId, cancellationToken);
+                throw new InvalidOperationException(
+                    $"Không thể hủy đơn hàng ở trạng thái {fresh?.Status ?? oldStatus}.");
+            }
 
             _logger.LogInformation("[Cancel] Order #{Id} cancelled by User={UserId} Reason={Reason}",
                 order.Id, request.UserId, reason);
 
-            // 5. Hoàn kho cho từng item
-            await RestoreInventoryAsync(order.Id, order.OrderNumber, cancellationToken);
+            try
+            {
+                await _historyRepository.AddAsync(new Domain.Entities.OrderHistory
+                {
+                    OrderId   = order.Id,
+                    OldStatus = oldStatus,
+                    NewStatus = OrderStatus.Cancelled.ToString(),
+                    ChangedAt = DateTime.UtcNow,
+                    ChangedBy = request.UserId.ToString(),
+                    Notes     = reason,
+                }, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[Cancel] Ghi lịch sử trạng thái thất bại cho Order#{OrderId}", order.Id);
+            }
 
-            // 6. Hoàn tiền ví nếu đã thanh toán qua ví
+            // Chỉ lời gọi thắng mới tới đây → hoàn tiền ví đúng một lần
             await RefundWalletIfPaidAsync(order, cancellationToken);
 
             var updatedOrder = await _orderRepository.GetByIdAsync(request.OrderId, cancellationToken);
             return _mapper.Map<OrderDto>(updatedOrder);
-        }
-
-        // ── Helpers ───────────────────────────────────────────────────────────
-
-        private async Task RestoreInventoryAsync(int orderId, string orderNumber, CancellationToken ct)
-        {
-            IEnumerable<Domain.Entities.OrderItem> items;
-            try
-            {
-                items = await _orderItemRepository.GetByOrderIdAsync(orderId, ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[Cancel] Không lấy được order items cho #{OrderId}", orderId);
-                return;
-            }
-
-            foreach (var item in items)
-            {
-                var (ok, newStock, msg) = await _inventoryService.AddStockAsync(
-                    item.ProductId,
-                    item.Quantity,
-                    orderId,
-                    $"Hoàn kho — hủy đơn #{orderNumber}",
-                    ct);
-
-                if (ok)
-                    _logger.LogInformation("[Cancel] Restored stock ProductId={ProductId} Qty={Qty} NewStock={Stock}",
-                        item.ProductId, item.Quantity, newStock);
-                else
-                    _logger.LogWarning("[Cancel] Restore stock failed ProductId={ProductId}: {Msg}",
-                        item.ProductId, msg);
-            }
         }
 
         private async Task RefundWalletIfPaidAsync(Domain.Entities.Order order, CancellationToken ct)

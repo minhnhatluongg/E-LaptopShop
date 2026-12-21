@@ -15,6 +15,8 @@ using System.Security.Claims;
 
 using E_LaptopShop.Helpers;
 using E_LaptopShop.Controllers.Api_version;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -33,7 +35,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Lấy tất cả ảnh sản phẩm với phân trang
         /// </summary>
         [HttpGet("GetAllProductImage")]
-        [AdminOrManager]
+        [HasPermission(Permissions.ProductsView)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<PagedResult<ProductImageDto>>>> GetAllProductImageAndPagination(
             [FromQuery] GetAllProductImageQuery query)
@@ -71,6 +73,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPost("CreateProductImage")]
+        [HasPermission(Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<ProductImageDto>>> Create([FromBody] CreateProductImageCommand command)
         {
             try
@@ -89,6 +92,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPut("Update")]
+        [HasPermission(Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<ProductImageDto>>> Update(int id, [FromBody] UpdateProductImageCommand command)
         {
             try
@@ -107,6 +111,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpDelete("Delete")]
+        [HasPermission(Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<int>>> Delete(int id)
         {
             try
@@ -123,6 +128,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPut("SetMainImage")]
+        [HasPermission(Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<ProductImageDto>>> SetMainImage(int id)
         {
             try
@@ -139,6 +145,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPost("product/{productId}/images")]
+        [HasPermission(Permissions.ProductsManage)]
         public async Task<ActionResult<ApiResponse<ProductImageDto>>> CreateProductImage(
                 int productId,
                 [FromBody] CreateProductImageWithSysFileCommand command)

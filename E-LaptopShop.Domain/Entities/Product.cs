@@ -22,6 +22,8 @@ namespace E_LaptopShop.Domain.Entities
         public int? BrandId { get; set; }
 
         public bool IsActive { get; set; } = true;
+        /// <summary>Sản phẩm nổi bật (trang chủ, fallback khi chưa có doanh số).</summary>
+        public bool IsFeatured { get; set; }
         public DateTime? CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
 
@@ -41,5 +43,6 @@ namespace E_LaptopShop.Domain.Entities
         public virtual ICollection<Wishlist> Wishlists { get; set; } = new List<Wishlist>();
         public virtual ICollection<ProductVariant> ProductVariants { get; set; } = new List<ProductVariant>();
         public virtual ICollection<ProductGift>   ProductGifts    { get; set; } = new List<ProductGift>();
+        public virtual ICollection<ProductSpecValue> ProductSpecValues { get; set; } = new List<ProductSpecValue>();
     }
 }

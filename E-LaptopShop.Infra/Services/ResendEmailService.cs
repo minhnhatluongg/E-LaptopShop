@@ -57,9 +57,16 @@ namespace E_LaptopShop.Infra.Services
             _logger.LogInformation("[Email] Welcome email sent to {Email}", toEmail);
         }
 
+        public async Task<string> SendTestEmailAsync(string toEmail, CancellationToken ct = default)
+        {
+            var body = await SendAsync(toEmail, "[LaptopShop] Email test - kiểm tra gửi mail", TestEmailHtml(), ct);
+            _logger.LogInformation("[Email] Test email sent to {Email}", toEmail);
+            return body;
+        }
+
         // ── Private ───────────────────────────────────────────────────────────
 
-        private async Task SendAsync(string to, string subject, string html, CancellationToken ct)
+        private async Task<string> SendAsync(string to, string subject, string html, CancellationToken ct)
         {
             var payload = new
             {
@@ -79,13 +86,14 @@ namespace E_LaptopShop.Infra.Services
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ApiKey);
 
             var res = await _http.SendAsync(req, ct);
+            var body = await res.Content.ReadAsStringAsync(ct);
 
             if (!res.IsSuccessStatusCode)
             {
-                var body = await res.Content.ReadAsStringAsync(ct);
                 _logger.LogError("[Email] Resend API error {Status}: {Body}", res.StatusCode, body);
                 throw new System.Exception($"Email delivery failed ({res.StatusCode}): {body}");
             }
+            return body;
         }
 
         // ── HTML templates ────────────────────────────────────────────────────
@@ -205,7 +213,7 @@ namespace E_LaptopShop.Infra.Services
         </p>
         <p style=""margin:0;font-size:12px;color:#d1d5db;"">
           © 2025 LaptopShop &nbsp;·&nbsp;
-          <a href=""mailto:support@laptopshop.vn"" style=""color:#9ca3af;text-decoration:none;"">support@laptopshop.vn</a>
+          <a href=""mailto:cusocisme@gmail.com"" style=""color:#9ca3af;text-decoration:none;"">cusocisme@gmail.com</a>
         </p>
       </td>
     </tr>
@@ -216,6 +224,26 @@ namespace E_LaptopShop.Infra.Services
 </body>
 </html>";
         }
+
+        private static string TestEmailHtml() => @"<!DOCTYPE html>
+<html lang=""vi""><head><meta charset=""UTF-8""></head>
+<body style=""margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:40px 16px;"">
+  <table width=""100%"" cellpadding=""0"" cellspacing=""0""><tr><td align=""center"">
+    <table width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""max-width:520px;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.06);"">
+      <tr><td style=""background:linear-gradient(135deg,#465fff,#3641f5);padding:28px 32px;"">
+        <span style=""font-size:18px;font-weight:800;color:#fff;letter-spacing:-.3px;"">LaptopShop</span>
+        <span style=""display:block;margin-top:4px;font-size:12px;color:rgba(255,255,255,.8);text-transform:uppercase;letter-spacing:.8px;"">Email test</span>
+      </td></tr>
+      <tr><td style=""padding:32px;"">
+        <h1 style=""margin:0 0 10px;font-size:20px;color:#111827;"">Hệ thống gửi mail hoạt động</h1>
+        <p style=""margin:0 0 8px;font-size:14px;line-height:1.7;color:#374151;"">
+          Nếu bạn nhận được email này, dịch vụ gửi mail (Resend) đang hoạt động bình thường sau khi deploy.
+        </p>
+        <p style=""margin:0;font-size:12px;color:#9ca3af;"">Đây là email kiểm tra tự động, vui lòng bỏ qua.</p>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>";
 
         private static string WelcomeEmailHtml(string name) => $@"<!DOCTYPE html>
 <html lang=""vi"">
@@ -284,7 +312,7 @@ namespace E_LaptopShop.Infra.Services
 
         <p style=""margin:28px 0 0;font-size:12px;color:#9ca3af;text-align:center;"">
           © 2025 LaptopShop &nbsp;·&nbsp;
-          <a href=""mailto:support@laptopshop.vn"" style=""color:#9ca3af;text-decoration:none;"">support@laptopshop.vn</a>
+          <a href=""mailto:cusocisme@gmail.com"" style=""color:#9ca3af;text-decoration:none;"">cusocisme@gmail.com</a>
         </p>
       </td>
     </tr>

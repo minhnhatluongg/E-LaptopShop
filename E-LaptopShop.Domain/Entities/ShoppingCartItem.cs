@@ -15,6 +15,8 @@ namespace E_LaptopShop.Domain.Entities
         public int ShoppingCartId { get; set; }
 
         public int ProductId { get; set; }
+        /// <summary>Biến thể đã chọn. Null: sản phẩm không có biến thể (giỏ cũ vẫn hợp lệ).</summary>
+        public int? VariantId { get; set; }
 
         public int Quantity { get; set; } = 1;
 
@@ -25,5 +27,6 @@ namespace E_LaptopShop.Domain.Entities
         public virtual ShoppingCart ShoppingCart { get; set; } = null!;
 
         public virtual Product Product { get; set; } = null!;
+        public virtual ProductVariant? Variant { get; set; }
     }
 }

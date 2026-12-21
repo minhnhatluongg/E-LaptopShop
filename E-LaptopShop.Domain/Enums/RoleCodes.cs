@@ -18,5 +18,7 @@ namespace E_LaptopShop.Domain.Enums
         public const string Moderator = "MODERATOR";
         public const string Vip = "VIP";
         public const string Partner = "PARTNER";
+        public const string It = "IT";                      // Quản trị hệ thống: tài khoản, nhật ký
+        public const string StockAuditor = "STOCK_AUDITOR"; // Kiểm kho: đếm hàng, lập phiếu kiểm kho
     }
 }

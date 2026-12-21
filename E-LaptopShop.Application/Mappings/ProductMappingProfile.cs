@@ -45,7 +45,22 @@ public class ProductMappingProfile : Profile
             // Comments count — đếm ProductComments chưa bị xóa
             .ForMember(d => d.TotalComments, o => o.MapFrom(s => s.ProductComments.Count(c => !c.IsDeleted)))
             .ForMember(d => d.HasGifts, o => o.MapFrom(s =>
-                s.ProductGifts.Any(pg => pg.IsActive && pg.GiftId != null)));
+                s.ProductGifts.Any(pg => pg.IsActive && pg.GiftId != null)))
+            // Phần nhóm/giá bán/biến thể do ICatalogService gắn sau khi lấy trang (không chiếu trong SQL này)
+            .ForMember(d => d.GroupCode, o => o.Ignore())
+            .ForMember(d => d.GroupName, o => o.Ignore())
+            .ForMember(d => d.ListPrice, o => o.Ignore())
+            .ForMember(d => d.FinalPrice, o => o.Ignore())
+            .ForMember(d => d.DiscountPercent, o => o.Ignore())
+            .ForMember(d => d.IsOnSale, o => o.Ignore())
+            .ForMember(d => d.IsAvailable, o => o.Ignore())
+            .ForMember(d => d.Sku, o => o.Ignore())
+            .ForMember(d => d.DefaultVariantId, o => o.Ignore())
+            .ForMember(d => d.HasVariants, o => o.Ignore())
+            .ForMember(d => d.VariantCount, o => o.Ignore())
+            .ForMember(d => d.PriceFrom, o => o.Ignore())
+            .ForMember(d => d.SpecSummary, o => o.Ignore())
+            .ForMember(d => d.Variants, o => o.Ignore());
 
         CreateMap<CreateProductRequestDto, Product>()
             .ForMember(d => d.Id, o => o.Ignore())

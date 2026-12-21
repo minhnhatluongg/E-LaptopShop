@@ -96,6 +96,12 @@ public partial class ApplicationDbContext : DbContext
 
     public virtual DbSet<ProductVariant> ProductVariants { get; set; }
 
+    public virtual DbSet<ProductGroup> ProductGroups { get; set; }
+
+    public virtual DbSet<CategoryAttribute> CategoryAttributes { get; set; }
+
+    public virtual DbSet<ProductSpecValue> ProductSpecValues { get; set; }
+
     public virtual DbSet<RefundTransaction> RefundTransactions { get; set; }
 
     public virtual DbSet<ReturnRequest> ReturnRequests { get; set; }
@@ -110,6 +116,9 @@ public partial class ApplicationDbContext : DbContext
     public virtual DbSet<Showroom> Showrooms { get; set; }
     public virtual DbSet<Gift> Gifts { get; set; }
     public virtual DbSet<GiftDistribution> GiftDistributions { get; set; }
+    public virtual DbSet<RolePermission> RolePermissions { get; set; }
+    public virtual DbSet<StocktakeSession> StocktakeSessions { get; set; }
+    public virtual DbSet<StocktakeItem> StocktakeItems { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {

@@ -13,6 +13,8 @@ namespace E_LaptopShop.Domain.Entities
     {
         public int Id { get; set; }
         public int ProductId { get; set; }
+        /// <summary>Null: tồn của sản phẩm không có biến thể. Có giá trị: tồn của đúng biến thể đó.</summary>
+        public int? VariantId { get; set; }
         public int CurrentStock { get; set; } = 0;
         public int MinimumStock { get; set; } = 5;
         public int ReorderPoint { get; set; } = 10;
@@ -21,6 +23,7 @@ namespace E_LaptopShop.Domain.Entities
         public DateTime LastUpdated { get; set; } = DateTime.UtcNow;
         public string? Location { get; set; }
         public virtual Product Product { get; set; } = null!;
+        public virtual ProductVariant? Variant { get; set; }
         public virtual ICollection<InventoryHistory> HistoryRecords { get; set; } = new List<InventoryHistory>();
         public InventoryStatus Status { get; set; } = InventoryStatus.Active;
 

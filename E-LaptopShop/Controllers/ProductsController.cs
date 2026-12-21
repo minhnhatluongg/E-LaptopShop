@@ -18,6 +18,8 @@ using E_LaptopShop.Application.Common.Pagination;
 
 using E_LaptopShop.Helpers;
 using E_LaptopShop.Controllers.Api_version;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers;
 
@@ -33,22 +35,32 @@ public class ProductsController : ApiV1ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly E_LaptopShop.Infra.ApplicationDbContext _db;
+    private readonly E_LaptopShop.Application.Services.Interfaces.ICatalogService _catalog;
+    private readonly E_LaptopShop.Application.Services.Interfaces.IPermissionService _permissions;
     public string EntityName = "Product";
 
-    public ProductsController(IMediator mediator, E_LaptopShop.Infra.ApplicationDbContext db)
+    public ProductsController(IMediator mediator, E_LaptopShop.Infra.ApplicationDbContext db,
+        E_LaptopShop.Application.Services.Interfaces.ICatalogService catalog,
+        E_LaptopShop.Application.Services.Interfaces.IPermissionService permissions)
     {
-        _mediator = mediator;
-        _db       = db;
+        _mediator    = mediator;
+        _db          = db;
+        _catalog     = catalog;
+        _permissions = permissions;
     }
 
     /// <summary>
-    /// 🔓 [PUBLIC] Lấy tất cả sản phẩm - Dành cho catalog
+    /// 🔓 [PUBLIC] Lấy tất cả sản phẩm - Dành cho catalog.
+    /// Đa nhóm: group (laptop|pc|ghe-gaming|chuot|ban-phim|all), includeSubcategories, onSale, finalPriceMin/Max,
+    /// attr=code:k1,k2 (lặp lại). Search không phân biệt dấu. Không truyền group/categoryId: cửa hàng → laptop.
+    /// Khách (không có quyền products.view) luôn chỉ thấy sản phẩm đang bán.
     /// </summary>
     [HttpGet("GetAllProducts")]
     [Tags(ApiTags.Public)]
-    public async Task<ActionResult<ApiResponse<IEnumerable<ProductDto>>>> GetAll([FromQuery] GetAllProductsQuery query)
+    public async Task<ActionResult<ApiResponse<IEnumerable<ProductDto>>>> GetAll([FromQuery] GetAllProductsQuery query, CancellationToken ct)
     {
-        var products = await _mediator.Send(query);
+        query.CallerIsStaff = await User.CanViewHiddenProductsAsync(_permissions, ct);
+        var products = await _mediator.Send(query, ct);
         return Ok(ApiResponse<PagedResult<ProductDto>>.SuccessResponse(products));
     }
 
@@ -57,9 +69,13 @@ public class ProductsController : ApiV1ControllerBase
     /// </summary>
     [HttpGet("GetProductById/{id}")]
     [Tags(ApiTags.Public)]
-    public async Task<ActionResult<ApiResponse<ProductDto>>> GetById(int id)
+    public async Task<ActionResult<ApiResponse<ProductDto>>> GetById(int id, CancellationToken ct)
     {
-        var product = await _mediator.Send(new GetProductByIdQuery { Id = id });
+        var product = await _mediator.Send(new GetProductByIdQuery { Id = id }, ct);
+        // Sản phẩm ẩn (hoặc danh mục/nhóm ẩn): khách nhận 404 như không tồn tại
+        if (!await User.CanViewHiddenProductsAsync(_permissions, ct) && !await _catalog.IsPubliclyVisibleAsync(id, ct))
+            throw new KeyNotFoundException($"Product with ID {id} not found");
+        await _catalog.EnrichAsync(new[] { product }, withVariants: true, ct);
         return Ok(ApiResponse<ProductDto>.SuccessResponse(product));
     }
 
@@ -70,21 +86,15 @@ public class ProductsController : ApiV1ControllerBase
     [HttpPost("batch")]
     [Tags(ApiTags.Public)]
     public async Task<ActionResult<ApiResponse<IEnumerable<ProductDto>>>> GetBatch(
-        [FromBody] BatchProductIdsRequest body)
+        [FromBody] BatchProductIdsRequest body, CancellationToken ct)
     {
         if (body?.Ids == null || body.Ids.Count == 0)
             return Ok(ApiResponse<IEnumerable<ProductDto>>.SuccessResponse(System.Array.Empty<ProductDto>()));
 
-        var list = new List<ProductDto>();
-        foreach (var id in body.Ids.Distinct().Take(100))
-        {
-            try
-            {
-                var p = await _mediator.Send(new GetProductByIdQuery { Id = id });
-                if (p != null) list.Add(p);
-            }
-            catch { /* skip id không tồn tại */ }
-        }
+        // Một truy vấn cho tối đa 100 Id (giữ thứ tự); Id không tồn tại hoặc sản phẩm ẩn bị bỏ qua như trước.
+        // Kèm biến thể + giá bán cuối để giỏ khách hiển thị đúng số tiền sẽ tính.
+        var includeHidden = await User.CanViewHiddenProductsAsync(_permissions, ct);
+        var list = await _catalog.GetByIdsAsync(body.Ids, includeHidden, withVariants: true, ct);
         return Ok(ApiResponse<IEnumerable<ProductDto>>.SuccessResponse(list));
     }
 
@@ -97,7 +107,7 @@ public class ProductsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Tạo sản phẩm mới
     /// </summary>
     [HttpPost("CreateProduct")]
-    [AdminOrManager]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<ProductDto>>> Create([FromBody] CreateProductRequestDto requestDto)
     {
@@ -113,7 +123,7 @@ public class ProductsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Cập nhật sản phẩm
     /// </summary>
     [HttpPut("UpdateProduct/{id}")]
-    [AdminOrManager]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<ProductDto>>> Update(int id, [FromBody] UpdateProductRequestDto requestDto)
     {
@@ -132,12 +142,14 @@ public class ProductsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Lịch sử thay đổi giá — audit log.
     /// </summary>
     [HttpGet("GetPriceHistory/{id}")]
-    [AdminOrManager]
+    [HasPermission(Permissions.ProductsView)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<IEnumerable<PriceHistoryDto>>>> GetPriceHistory(int id)
     {
+        // Metadata luôn bắt đầu bằng {"productId":N,...} — khớp kèm dấu phẩy để Id 1 không lẫn Id 12, 13...
+        var marker = $"\"productId\":{id},";
         var logs = await _db.ActivityLogs
-            .Where(a => a.EventType == "PRICE_CHANGED" && a.Metadata!.Contains($"\"productId\":{id}"))
+            .Where(a => a.EventType == "PRICE_CHANGED" && a.Metadata!.Contains(marker))
             .OrderByDescending(a => a.CreatedAt)
             .Take(50)
             .Select(a => new PriceHistoryDto
@@ -156,7 +168,7 @@ public class ProductsController : ApiV1ControllerBase
     /// 👑 [ADMIN] Xóa sản phẩm
     /// </summary>
     [HttpDelete("DeleteProduct/{id}")]
-    [AdminOnly]
+    [HasPermission(Permissions.ProductsManage)]
     [Tags(ApiTags.Admin)]
     public async Task<ActionResult<ApiResponse<int>>> Delete(int id)
     {

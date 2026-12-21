@@ -14,6 +14,8 @@ using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -32,7 +34,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Lấy danh sách coupon với phân trang/lọc
         /// </summary>
         [HttpGet]
-        [AdminOrManager]
+        [HasPermission(Permissions.CouponsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(typeof(ApiResponse<PagedResult<CouponDto>>), 200)]
         public async Task<ActionResult<ApiResponse<PagedResult<CouponDto>>>> GetAll(
@@ -46,6 +48,7 @@ namespace E_LaptopShop.Controllers
         /// 🔓 [PUBLIC] Lấy coupon theo ID
         /// </summary>
         [HttpGet("{id:int}")]
+        [HasPermission(Permissions.CouponsManage)]
         [Tags(ApiTags.Public)]
         public async Task<ActionResult<ApiResponse<CouponDto>>> GetById(int id)
         {
@@ -93,7 +96,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Tạo coupon mới
         /// </summary>
         [HttpPost]
-        [AdminOrManager]
+        [HasPermission(Permissions.CouponsManage)]
         [Tags(ApiTags.Admin)]
         [ProducesResponseType(typeof(ApiResponse<CouponDto>), 201)]
         public async Task<ActionResult<ApiResponse<CouponDto>>> Create(
@@ -108,7 +111,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Cập nhật coupon (partial — chỉ field gửi lên mới đổi)
         /// </summary>
         [HttpPut("{id:int}")]
-        [AdminOrManager]
+        [HasPermission(Permissions.CouponsManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<CouponDto>>> Update(
             int id, [FromBody] UpdateCouponRequestDto requestDto)
@@ -124,7 +127,7 @@ namespace E_LaptopShop.Controllers
         /// 👑 [ADMIN] Xoá coupon
         /// </summary>
         [HttpDelete("{id:int}")]
-        [AdminOnly]
+        [HasPermission(Permissions.CouponsManage)]
         [Tags(ApiTags.Admin)]
         public async Task<ActionResult<ApiResponse<int>>> Delete(int id)
         {

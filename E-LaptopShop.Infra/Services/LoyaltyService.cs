@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Application.Services.Interfaces;
 using E_LaptopShop.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -162,6 +163,46 @@ namespace E_LaptopShop.Infra.Services
                 .Select(ul => (decimal?)ul.Tier.DiscountPercent)
                 .FirstOrDefaultAsync(ct);
             return pct ?? 0m;
+        }
+
+        public async Task<MyLoyaltyDto> GetMyLoyaltyAsync(int userId, CancellationToken ct = default)
+        {
+            var ul = await _db.UserLoyalty
+                .Include(x => x.Tier)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.UserId == userId, ct);
+
+            // Tier hiện tại: của user, hoặc hạng thấp nhất đang active làm mặc định.
+            var tier = ul?.Tier;
+            if (tier == null)
+            {
+                tier = await _db.LoyaltyTiers
+                    .Where(t => t.IsActive)
+                    .OrderBy(t => t.MinSpend)
+                    .FirstOrDefaultAsync(ct);
+            }
+            if (tier == null)
+                return new MyLoyaltyDto(); // chưa cấu hình hạng nào
+
+            var spend = ul?.LifetimeSpend ?? 0m;
+
+            var next = await _db.LoyaltyTiers
+                .Where(t => t.IsActive && t.MinSpend > tier.MinSpend)
+                .OrderBy(t => t.MinSpend)
+                .FirstOrDefaultAsync(ct);
+
+            return new MyLoyaltyDto
+            {
+                TierId           = tier.Id,
+                TierName         = tier.Name,
+                TotalPoints      = ul?.TotalPoints ?? 0,
+                LifetimeSpend    = spend,
+                DiscountPercent  = tier.DiscountPercent,
+                PointsMultiplier = tier.PointsMultiplier,
+                NextTierName     = next?.Name,
+                NextTierMinSpend = next?.MinSpend,
+                AmountToNextTier = next != null ? System.Math.Max(0m, next.MinSpend - spend) : null,
+            };
         }
 
         /// <summary>Build message thăng hạng có ưu đãi của tier mới.</summary>

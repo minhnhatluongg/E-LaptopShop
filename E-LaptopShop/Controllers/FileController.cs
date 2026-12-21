@@ -9,6 +9,8 @@ using System.Security.Claims;
 
 using E_LaptopShop.Helpers;
 using E_LaptopShop.Controllers.Api_version;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -98,6 +100,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPost("upload-file")]
+        [Authorize]
         public async Task<ActionResult<ApiResponse<ChunkUploadResponseDto>>> UploadFile(
             IFormFile file,
             [FromQuery] string? context = null)

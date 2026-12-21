@@ -212,16 +212,14 @@ namespace E_LaptopShop.Application.Services.Implementations
             };
         }
 
-        public async Task<int> DeleteCommentAsync(int currentUserId, string currentUserRole, int commentId, CancellationToken ct = default)
+        public async Task<int> DeleteCommentAsync(int currentUserId, bool canModerate, int commentId, CancellationToken ct = default)
         {
             var c = await _commentRepo.GetByIdAsync(commentId, ct);
             if (c == null) throw new KeyNotFoundException($"Comment {commentId} not found");
 
             var isOwner = c.UserId == currentUserId;
-            var isAdmin = string.Equals(currentUserRole, "Admin", StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(currentUserRole, "Manager", StringComparison.OrdinalIgnoreCase);
-
-            if (!isOwner && !isAdmin)
+            // canModerate = có quyền reviews.moderate (kiểm duyệt), do controller tra trong bảng phân quyền
+            if (!isOwner && !canModerate)
                 throw new UnauthorizedAccessException("Bạn không có quyền xóa bình luận này");
 
             return await _commentRepo.SoftDeleteAsync(commentId, ct);
@@ -300,16 +298,14 @@ namespace E_LaptopShop.Application.Services.Implementations
             };
         }
 
-        public async Task<int> DeleteReviewAsync(int currentUserId, string currentUserRole, int reviewId, CancellationToken ct = default)
+        public async Task<int> DeleteReviewAsync(int currentUserId, bool canModerate, int reviewId, CancellationToken ct = default)
         {
             var r = await _reviewRepo.GetByIdAsync(reviewId, ct);
             if (r == null) throw new KeyNotFoundException($"Review {reviewId} not found");
 
             var isOwner = r.UserId == currentUserId;
-            var isAdmin = string.Equals(currentUserRole, "Admin", StringComparison.OrdinalIgnoreCase)
-                       || string.Equals(currentUserRole, "Manager", StringComparison.OrdinalIgnoreCase);
-
-            if (!isOwner && !isAdmin)
+            // canModerate = có quyền reviews.moderate (kiểm duyệt), do controller tra trong bảng phân quyền
+            if (!isOwner && !canModerate)
                 throw new UnauthorizedAccessException("Bạn không có quyền xóa đánh giá này");
 
             return await _reviewRepo.DeleteAsync(reviewId, ct);

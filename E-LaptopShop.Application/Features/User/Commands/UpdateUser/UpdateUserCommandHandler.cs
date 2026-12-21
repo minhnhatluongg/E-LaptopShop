@@ -28,23 +28,26 @@ namespace E_LaptopShop.Application.Features.User.Commands.UpdateUser
 
         public async Task<UserDto> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
         {
-            var existingUser = await _userRepository.GetByIdAsync(request.Id, cancellationToken);
+            var user = await _userRepository.GetByIdAsync(request.Id, cancellationToken)
+                       ?? throw new Common.Exceptions.NotFoundException($"Không tìm thấy tài khoản #{request.Id}.");
 
-            var user = _mapper.Map<Domain.Entities.User>(request);
-
-            if (!string.IsNullOrEmpty(request.Password))
-            {
-                user.PasswordHash = _passwordHasher.HashPassword(request.Password);
-            }
-            else
-            {
-                user.PasswordHash = existingUser.PasswordHash;
-            }
+            // Chép các trường có gửi lên vào bản ghi hiện có (map bỏ qua giá trị null).
+            // Trước đây tạo User mới từ command rồi Update toàn bộ: EmailConfirmed, CreatedAt, LastLoginAt...
+            // bị ghi đè về mặc định → đổi vai trò xong tài khoản không đăng nhập được.
+            var passwordHash = user.PasswordHash;
+            _mapper.Map(request, user);
+            user.PasswordHash = string.IsNullOrEmpty(request.Password)
+                ? passwordHash
+                : _passwordHasher.HashPassword(request.Password);
 
             user.UpdatedAt = DateTime.UtcNow;
 
-            var updatedUser = await _userRepository.UpdateAsync(user, cancellationToken);
+            // GetByIdAsync có Include(Role): bỏ navigation để Update() không gắn lại Role cũ
+            // (EF sẽ đồng bộ RoleId theo navigation → đổi vai trò không có tác dụng) và không UPDATE bảng Roles.
+            user.Role = null!;
+            await _userRepository.UpdateAsync(user, cancellationToken);
 
+            var updatedUser = await _userRepository.GetByIdAsync(user.Id, cancellationToken) ?? user;
             return _mapper.Map<UserDto>(updatedUser);
         }
     }

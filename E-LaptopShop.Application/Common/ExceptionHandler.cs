@@ -138,7 +138,9 @@ namespace E_LaptopShop.Application.Common
                     Success = false,
                     StatusCode = 500,
                     ErrorCode = "INTERNAL_ERROR",
-                    Message = "An unexpected error occurred.",
+                    // Surface lý do thật để dễ chẩn đoán (thay vì che giấu sau thông báo chung chung).
+                    Message = $"An unexpected error occurred: {exception.GetBaseException().Message}",
+                    Context = exception.GetType().Name,
                     Timestamp = DateTime.UtcNow
                 }
             };

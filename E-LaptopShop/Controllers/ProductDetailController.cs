@@ -18,11 +18,30 @@ namespace E_LaptopShop.Controllers
     public class ProductDetailController : ApiV1ControllerBase
     {
         private readonly IProductDetailService _service;
+        private readonly E_LaptopShop.Application.Services.Interfaces.IPermissionService _permissions;
+        private readonly ICatalogService _catalog;
 
-        public ProductDetailController(IProductDetailService service)
+        public ProductDetailController(IProductDetailService service,
+            E_LaptopShop.Application.Services.Interfaces.IPermissionService permissions,
+            ICatalogService catalog)
         {
             _service = service;
+            _permissions = permissions;
+            _catalog = catalog;
         }
+
+        /// <summary>Khách không thấy sản phẩm ẩn (404 như không tồn tại); gắn nhóm, giá bán cuối, biến thể, thông số.</summary>
+        private async Task<ProductDetailDto> LoadDetailAsync(int productId, CancellationToken ct)
+        {
+            if (!await User.CanViewHiddenProductsAsync(_permissions, ct) && !await _catalog.IsPubliclyVisibleAsync(productId, ct))
+                throw new KeyNotFoundException($"Product {productId} not found");
+            var data = await _service.GetProductDetailAsync(productId, ct);
+            await _catalog.EnrichDetailAsync(data, ct);
+            return data;
+        }
+
+        private Task<bool> CanModerateAsync(int userId) =>
+            _permissions.HasAnyPermissionAsync(userId, new[] { E_LaptopShop.Domain.Constants.Permissions.ReviewsModerate });
 
         private int? GetUserIdOrNull()
         {
@@ -30,17 +49,14 @@ namespace E_LaptopShop.Controllers
             return int.TryParse(raw, out var id) && id > 0 ? id : (int?)null;
         }
 
-        private string GetUserRole()
-            => User?.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
-
         // -------------------- PRODUCT DETAIL --------------------
 
         /// <summary>🔓 [PUBLIC] Lấy chi tiết sản phẩm: thông số, ảnh, thống kê review.</summary>
         [HttpGet("{productId:int}")]
         [Tags(ApiTags.Public)]
-        public async Task<ActionResult<ApiResponse<ProductDetailDto>>> GetDetail(int productId)
+        public async Task<ActionResult<ApiResponse<ProductDetailDto>>> GetDetail(int productId, CancellationToken ct)
         {
-            var data = await _service.GetProductDetailAsync(productId);
+            var data = await LoadDetailAsync(productId, ct);
             return Ok(ApiResponse<ProductDetailDto>.SuccessResponse(data));
         }
 
@@ -50,10 +66,10 @@ namespace E_LaptopShop.Controllers
         /// </summary>
         [HttpGet("by-slug/{slug}")]
         [Tags(ApiTags.Public)]
-        public async Task<ActionResult<ApiResponse<ProductDetailDto>>> GetDetailBySlug(string slug)
+        public async Task<ActionResult<ApiResponse<ProductDetailDto>>> GetDetailBySlug(string slug, CancellationToken ct)
         {
-            var id = await _service.ResolveSlugToIdAsync(slug);
-            var data = await _service.GetProductDetailAsync(id);
+            var id = await _service.ResolveSlugToIdAsync(slug, ct);
+            var data = await LoadDetailAsync(id, ct);
             return Ok(ApiResponse<ProductDetailDto>.SuccessResponse(data));
         }
 
@@ -115,7 +131,7 @@ namespace E_LaptopShop.Controllers
             return Ok(ApiResponse<ProductCommentDto>.SuccessResponse(created, "Đã đăng bình luận"));
         }
 
-        /// <summary>👤/👑 Xóa bình luận — chỉ chủ sở hữu hoặc Admin/Manager.</summary>
+        /// <summary>👤/👑 Xóa bình luận — chủ sở hữu hoặc người có quyền reviews.moderate.</summary>
         [HttpDelete("comments/{commentId:int}")]
         [Authorize]
         [Tags(ApiTags.Customer)]
@@ -126,7 +142,7 @@ namespace E_LaptopShop.Controllers
                 return Unauthorized(ApiResponse<object>.ErrorResponse("Vui lòng đăng nhập"));
             try
             {
-                var id = await _service.DeleteCommentAsync(userId.Value, GetUserRole(), commentId);
+                var id = await _service.DeleteCommentAsync(userId.Value, await CanModerateAsync(userId.Value), commentId);
                 return Ok(ApiResponse<int>.SuccessResponse(id, "Đã xóa bình luận"));
             }
             catch (System.UnauthorizedAccessException ex)
@@ -183,7 +199,7 @@ namespace E_LaptopShop.Controllers
             }
         }
 
-        /// <summary>👤/👑 Xóa đánh giá — chỉ chủ sở hữu hoặc Admin/Manager.</summary>
+        /// <summary>👤/👑 Xóa đánh giá — chủ sở hữu hoặc người có quyền reviews.moderate.</summary>
         [HttpDelete("reviews/{reviewId:int}")]
         [Authorize]
         [Tags(ApiTags.Customer)]
@@ -194,7 +210,7 @@ namespace E_LaptopShop.Controllers
                 return Unauthorized(ApiResponse<object>.ErrorResponse("Vui lòng đăng nhập"));
             try
             {
-                var id = await _service.DeleteReviewAsync(userId.Value, GetUserRole(), reviewId);
+                var id = await _service.DeleteReviewAsync(userId.Value, await CanModerateAsync(userId.Value), reviewId);
                 return Ok(ApiResponse<int>.SuccessResponse(id, "Đã xóa đánh giá"));
             }
             catch (System.UnauthorizedAccessException ex)

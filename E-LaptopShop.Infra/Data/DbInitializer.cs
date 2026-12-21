@@ -31,6 +31,19 @@ namespace E_LaptopShop.Infra.Data
                     await EnsureMigrationHistoryAsync(context, logger);
                 }
 
+                // Quyền mặc định của các vai trò (bảng RolePermissions) — chạy cả khi DB đã có user.
+                // Chỉ nạp khi bảng còn trống, nên không ghi đè chỉnh sửa trên trang "Phân quyền".
+                try
+                {
+                    await scope.ServiceProvider
+                        .GetRequiredService<E_LaptopShop.Application.Services.Interfaces.IPermissionService>()
+                        .EnsureDefaultsAsync();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Không nạp được quyền mặc định. DB đã chạy Database/19_rbac_stocktake.sql chưa?");
+                }
+
                 // Chỉ seed nếu chưa có user nào
                 if (await context.Users.AnyAsync())
                 {

@@ -19,6 +19,12 @@ public partial class Post
 
     public string? CoverImageUrl { get; set; }
 
+    /// <summary>Chuyên mục: "Giới thiệu", "Tư vấn chọn máy", "Tin công nghệ", "Khuyến mãi", "Hướng dẫn"...</summary>
+    public string? Category { get; set; }
+
+    /// <summary>Bài nổi bật (hiện ở đầu trang blog / trang chủ).</summary>
+    public bool IsFeatured { get; set; }
+
     public string Status { get; set; } = null!;
 
     public DateTime? PublishedAt { get; set; }

@@ -24,5 +24,8 @@ namespace E_LaptopShop.Application.Services.Interfaces
         /// Trả 0 nếu user chưa có UserLoyalty hoặc tier không active.
         /// </summary>
         Task<decimal> GetTierDiscountPercentAsync(int userId, CancellationToken ct = default);
+
+        /// <summary>Hạng thành viên hiện tại của user (mặc định hạng thấp nhất nếu chưa có UserLoyalty).</summary>
+        Task<DTOs.MyLoyaltyDto> GetMyLoyaltyAsync(int userId, CancellationToken ct = default);
     }
 }

@@ -1,4 +1,4 @@
-using E_LaptopShop.Domain.Entities;
+﻿using E_LaptopShop.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -34,7 +34,9 @@ namespace E_LaptopShop.Infra.Data.Configurations
                 new Role { Id = 10, Name = "Support",     Code = "SUPPORT",     IsActive = true },
                 new Role { Id = 11, Name = "Moderator",   Code = "MODERATOR",   IsActive = true },
                 new Role { Id = 12, Name = "VIP",         Code = "VIP",         IsActive = true },
-                new Role { Id = 13, Name = "Partner",     Code = "PARTNER",     IsActive = true }
+                new Role { Id = 13, Name = "Partner",     Code = "PARTNER",     IsActive = true },
+                new Role { Id = 14, Name = "IT",          Code = "IT",          IsActive = true },
+                new Role { Id = 15, Name = "Stock Auditor", Code = "STOCK_AUDITOR", IsActive = true }
             );
         }
     }

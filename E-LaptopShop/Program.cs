@@ -163,14 +163,20 @@ builder.Services.AddAuthentication(options =>
         {
             context.Response.StatusCode = 403;
             context.Response.ContentType = "application/json";
-            var result = System.Text.Json.JsonSerializer.Serialize(new { message = "You do not have permission" });
+            var result = System.Text.Json.JsonSerializer.Serialize(new { success = false, message = "Bạn không có quyền thực hiện thao tác này." });
             return context.Response.WriteAsync(result);
         }
     };
 });
 
-// Authorization
+// Authorization — phân quyền theo quyền (permission) lưu trong DB, dùng [HasPermission(...)] trên controller
 builder.Services.AddAuthorization();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider,
+                              E_LaptopShop.Authorization.PermissionPolicyProvider>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler,
+                           E_LaptopShop.Authorization.PermissionAuthorizationHandler>();
 
 // Add CORS
 builder.Services.AddCors(options =>
@@ -254,40 +260,35 @@ app.UseSwaggerUI(c =>
 
 // Add global exception handler
 app.UseGlobalExceptionHandler();
-app.UseStaticFiles();
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-            Path.Combine(builder.Environment.ContentRootPath, "uploads")),
-    RequestPath = "/uploads"
-});
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-        Path.Combine(builder.Environment.ContentRootPath, "uploads", "image")),
-    RequestPath = "/image"
-});
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-        Path.Combine(builder.Environment.ContentRootPath, "uploads", "video")),
-    RequestPath = "/video"
-});
+// MIME type provider — thêm .avif và các format hiện đại chưa có mặc định
+var mimeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+mimeProvider.Mappings[".avif"] = "image/avif";
+mimeProvider.Mappings[".webp"] = "image/webp";
+mimeProvider.Mappings[".svg"]  = "image/svg+xml";
 
-app.UseStaticFiles(new StaticFileOptions
+app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = mimeProvider });
+var uploadsRoot = Path.Combine(builder.Environment.ContentRootPath, "uploads");
+foreach (var (folder, route) in new[] {
+    ("",         "/uploads"),
+    ("image",    "/image"),
+    ("video",    "/video"),
+    ("document", "/document"),
+    ("other",    "/other"),
+})
 {
-    FileProvider = new PhysicalFileProvider(
-        Path.Combine(builder.Environment.ContentRootPath, "uploads", "document")),
-    RequestPath = "/document"
-});
-
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(
-        Path.Combine(builder.Environment.ContentRootPath, "uploads", "other")),
-    RequestPath = "/other"
-});
+    var physPath = string.IsNullOrEmpty(folder)
+        ? uploadsRoot
+        : Path.Combine(uploadsRoot, folder);
+    if (!Directory.Exists(physPath)) Directory.CreateDirectory(physPath);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider        = new PhysicalFileProvider(physPath),
+        RequestPath         = route,
+        ContentTypeProvider = mimeProvider,
+        ServeUnknownFileTypes = false,
+    });
+}
 // AllowFrontend áp dụng cho toàn app (bao gồm SignalR /hubs/*)
 // AllowAll vẫn fallback nhưng không dùng AllowCredentials nên không ảnh hưởng REST API
 app.UseCors("AllowFrontend");
@@ -327,3 +328,6 @@ catch (Exception ex)
 }
 
 app.Run();
+
+// Cho phép E-LaptopShop.Tests dựng API trong tiến trình (WebApplicationFactory<Program>).
+public partial class Program { }

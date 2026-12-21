@@ -1,3 +1,4 @@
+using E_LaptopShop.Application.Common.Exceptions;
 using E_LaptopShop.Application.Common.Pagination;
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Application.Features.Orders.Commands.CancelOrder;
@@ -14,6 +15,8 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -21,10 +24,16 @@ namespace E_LaptopShop.Controllers
     public class OrdersController : ApiV1ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly E_LaptopShop.Application.Services.Interfaces.IPermissionService _permissions;
 
-        public OrdersController(IMediator mediator)
+        /// <summary>Trạng thái mà nhân viên chỉ có quyền "Đóng gói & giao hàng" (orders.fulfill) được chuyển sang.</summary>
+        private static readonly OrderStatus[] FulfillmentStatuses =
+            { OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Delivered };
+
+        public OrdersController(IMediator mediator, E_LaptopShop.Application.Services.Interfaces.IPermissionService permissions)
         {
             _mediator = mediator;
+            _permissions = permissions;
         }
 
         /// <summary>
@@ -35,13 +44,16 @@ namespace E_LaptopShop.Controllers
         [AllowAnonymous]
         [Tags(ApiTags.Public)]
         public async Task<ActionResult<ApiResponse<OrderDto>>> CreateGuestOrder(
-            [FromBody] CreateGuestOrderCommand command)
+            [FromBody] CreateGuestOrderCommand command,
+            [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
         {
             try
             {
+                command.IdempotencyKey = idempotencyKey;
                 var order = await _mediator.Send(command);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Đặt hàng thành công"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
@@ -60,15 +72,19 @@ namespace E_LaptopShop.Controllers
         /// Tạo đơn hàng mới từ giỏ hàng hoặc danh sách sản phẩm
         /// </summary>
         [HttpPost]
-        public async Task<ActionResult<ApiResponse<OrderDto>>> CreateOrder([FromBody] CreateOrderCommand command)
+        public async Task<ActionResult<ApiResponse<OrderDto>>> CreateOrder(
+            [FromBody] CreateOrderCommand command,
+            [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
         {
             try
             {
                 command.UserId = GetUserId();
+                command.IdempotencyKey = idempotencyKey;
                 var order = await _mediator.Send(command);
 
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order created successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
@@ -128,13 +144,14 @@ namespace E_LaptopShop.Controllers
                 var order = await _mediator.Send(query);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order retrieved successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<OrderDto>.ErrorResponse(ex.Message));
             }
             catch (Exception ex)
             {
@@ -161,13 +178,14 @@ namespace E_LaptopShop.Controllers
                 var order = await _mediator.Send(command);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order cancelled successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
             }
             catch (UnauthorizedAccessException ex)
             {
-                return Forbid(ex.Message);
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<OrderDto>.ErrorResponse(ex.Message));
             }
             catch (InvalidOperationException ex)
             {
@@ -183,7 +201,7 @@ namespace E_LaptopShop.Controllers
         /// [ADMIN] Lấy tất cả đơn hàng với filter + phân trang
         /// </summary>
         [HttpGet("admin/all")]
-        [AdminOnly]
+        [HasPermission(Permissions.OrdersView)]
         public async Task<ActionResult<ApiResponse<PagedResult<OrderSummaryDto>>>> GetAllOrders(
             [FromQuery] OrderStatus? status = null,
             [FromQuery] DateTime? fromDate = null,
@@ -217,9 +235,16 @@ namespace E_LaptopShop.Controllers
         /// [ADMIN] Cập nhật trạng thái đơn hàng
         /// </summary>
         [HttpPut("admin/{orderId}/status")]
-        [AdminOnly]
+        [HasPermission(Permissions.OrdersManage, Permissions.OrdersFulfill)]
         public async Task<ActionResult<ApiResponse<OrderDto>>> UpdateOrderStatus(int orderId, [FromBody] UpdateOrderStatusRequest request)
         {
+            if (!FulfillmentStatuses.Contains(request.Status)
+                && !await _permissions.HasAnyPermissionAsync(GetUserId(), new[] { Permissions.OrdersManage }))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<OrderDto>.ErrorResponse(
+                    "Bạn chỉ được chuyển đơn sang Đang xử lý, Đang giao hoặc Đã giao. Xác nhận/hủy/hoàn tiền cần quyền \"Xử lý đơn hàng\"."));
+            }
+
             try
             {
                 var command = new UpdateOrderStatusCommand
@@ -236,6 +261,7 @@ namespace E_LaptopShop.Controllers
                 var order = await _mediator.Send(command);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order status updated successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
@@ -254,7 +280,7 @@ namespace E_LaptopShop.Controllers
         /// [ADMIN] Hủy đơn hàng (admin có thể hủy ở nhiều trạng thái hơn)
         /// </summary>
         [HttpPost("admin/{orderId}/cancel")]
-        [AdminOnly]
+        [HasPermission(Permissions.OrdersManage)]
         public async Task<ActionResult<ApiResponse<OrderDto>>> AdminCancelOrder(int orderId, [FromBody] CancelOrderRequest request)
         {
             try
@@ -270,6 +296,7 @@ namespace E_LaptopShop.Controllers
                 var order = await _mediator.Send(command);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order cancelled successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));
@@ -288,7 +315,7 @@ namespace E_LaptopShop.Controllers
         /// [ADMIN] Lấy chi tiết đơn hàng (admin có thể xem mọi đơn)
         /// </summary>
         [HttpGet("admin/{orderId}")]
-        [AdminOnly]
+        [HasPermission(Permissions.OrdersView)]
         public async Task<ActionResult<ApiResponse<OrderDto>>> AdminGetOrderById(int orderId)
         {
             try
@@ -302,6 +329,7 @@ namespace E_LaptopShop.Controllers
                 var order = await _mediator.Send(query);
                 return Ok(ApiResponse<OrderDto>.SuccessResponse(order, "Order retrieved successfully"));
             }
+            catch (AppException) { throw; } // 409/422 có errorCode → ExceptionHandler toàn cục
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ApiResponse<OrderDto>.ErrorResponse(ex.Message));

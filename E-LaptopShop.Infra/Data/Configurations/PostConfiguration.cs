@@ -17,6 +17,8 @@ namespace E_LaptopShop.Infra.Data.Configurations
             builder.Property(p => p.Excerpt).HasMaxLength(500);
             builder.Property(p => p.Content).HasColumnType("nvarchar(max)");
             builder.Property(p => p.CoverImageUrl).HasMaxLength(500);
+            builder.Property(p => p.Category).HasMaxLength(50);
+            builder.Property(p => p.IsFeatured).HasDefaultValue(false);
             builder.Property(p => p.Status).IsRequired().HasMaxLength(20).HasDefaultValue("DRAFT");
 
             builder.Property(p => p.CreatedAt)

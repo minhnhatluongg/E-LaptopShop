@@ -14,6 +14,11 @@ namespace E_LaptopShop.Infra.Data.Configurations
 
             builder.Property(pav => pav.Value).IsRequired().HasMaxLength(100);
             builder.Property(pav => pav.DisplayOrder).HasDefaultValue(0);
+            builder.Property(pav => pav.Slug).HasMaxLength(120).IsUnicode(false);
+            builder.HasIndex(pav => new { pav.AttributeId, pav.Slug })
+                   .IsUnique()
+                   .HasFilter("[Slug] IS NOT NULL")
+                   .HasDatabaseName("UX_PAV_Attribute_Slug");
 
             builder.HasIndex(pav => new { pav.AttributeId, pav.Value })
                    .IsUnique()

@@ -28,8 +28,9 @@ namespace E_LaptopShop.Application.Features.UserAddress.Validations
                 .NotEmpty().MaximumLength(MaxLine);
 
             RuleFor(x => x.City).NotEmpty().MaximumLength(MaxCity);
-            RuleFor(x => x.District).NotEmpty().MaximumLength(MaxDistrict);
-            RuleFor(x => x.Ward).NotEmpty().MaximumLength(MaxWard);
+            // District/Ward không bắt buộc — sau sát nhập hành chính, cấp Quận/Huyện đã bỏ.
+            RuleFor(x => x.District).MaximumLength(MaxDistrict).When(x => !string.IsNullOrWhiteSpace(x.District));
+            RuleFor(x => x.Ward).MaximumLength(MaxWard).When(x => !string.IsNullOrWhiteSpace(x.Ward));
 
             RuleFor(x => x.CountryCode)
                 .NotEmpty().Length(2, 3);

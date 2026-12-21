@@ -9,10 +9,13 @@ using E_LaptopShop.Controllers.Api_version;
 using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
+using Microsoft.AspNetCore.Authorization;
 
 namespace E_LaptopShop.Controllers
 {
-    [AdminOnly]
+    [Authorize]
     [Tags(ApiTags.Admin)]
     public class RolesController : ApiV1ControllerBase
     {
@@ -24,6 +27,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpGet("GetAllRoles")]
+        [HasPermission(Permissions.RolesView, Permissions.RolesManage, Permissions.UsersManage, Permissions.CustomersView)]
         public async Task<ActionResult<ApiResponse<IEnumerable<RoleDto>>>> GetAllRoles([FromQuery] GetAllRolesQuery query)
         {
             var roles = await _mediator.Send(query);
@@ -31,6 +35,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpGet("GetRoleById/{id}")]
+        [HasPermission(Permissions.RolesView, Permissions.RolesManage, Permissions.UsersManage)]
         public async Task<ActionResult<ApiResponse<RoleDto>>> GetById(int id)
         {
             var role = await _mediator.Send(new GetRoleById { Id = id });
@@ -38,6 +43,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPost("CreateRole")]
+        [HasPermission(Permissions.RolesManage)]
         public async Task<ActionResult<ApiResponse<RoleDto>>> Create([FromBody] CreateRoleCommand command)
         {
             var role = await _mediator.Send(command);
@@ -48,6 +54,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpPut("UpdateRole/{id}")]
+        [HasPermission(Permissions.RolesManage)]
         public async Task<ActionResult<ApiResponse<RoleDto>>> Update(int id, [FromBody] UpdateRoleCommand command)
         {
             command.Id = id;
@@ -56,6 +63,7 @@ namespace E_LaptopShop.Controllers
         }
 
         [HttpDelete("DeleteRole/{id}")]
+        [HasPermission(Permissions.RolesManage)]
         public async Task<ActionResult<ApiResponse<RoleDto>>> Delete (int id)
         {
             var role = await _mediator.Send(new DeleteRoleCommand { Id = id });

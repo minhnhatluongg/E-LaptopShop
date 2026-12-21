@@ -6,28 +6,26 @@ using System.Threading.Tasks;
 using AutoMapper;
 using E_LaptopShop.Application.DTOs;
 using E_LaptopShop.Application.Services.Interfaces;
-using E_LaptopShop.Domain.Entities;
 using E_LaptopShop.Domain.Repositories;
 using MediatR;
 
 namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
 {
+    /// <summary>
+    /// Đặt hàng cho khách chưa đăng nhập. Giá, tồn, quà tặng tính ở server và trừ kho trong cùng
+    /// transaction (<see cref="IOrderPlacementService"/>). Quy tắc tiền giữ như cũ: chỉ tạm tính,
+    /// không VAT/phí ship, mã giảm giá chỉ được lưu lại để nhân viên xử lý.
+    /// </summary>
     public class CreateGuestOrderCommandHandler : IRequestHandler<CreateGuestOrderCommand, OrderDto>
     {
         private readonly IOrderRepository _orderRepo;
-        private readonly IProductRepository _productRepo;
-        private readonly IProductGiftService _giftService;
+        private readonly IOrderPlacementService _placement;
         private readonly IMapper _mapper;
 
-        public CreateGuestOrderCommandHandler(
-            IOrderRepository orderRepo,
-            IProductRepository productRepo,
-            IProductGiftService giftService,
-            IMapper mapper)
+        public CreateGuestOrderCommandHandler(IOrderRepository orderRepo, IOrderPlacementService placement, IMapper mapper)
         {
             _orderRepo = orderRepo;
-            _productRepo = productRepo;
-            _giftService = giftService;
+            _placement = placement;
             _mapper = mapper;
         }
 
@@ -36,51 +34,7 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
             if (request.Items == null || request.Items.Count == 0)
                 throw new InvalidOperationException("Giỏ hàng trống");
 
-            // Tính subtotal từ giá hiện tại
-            decimal subTotal = 0m;
-            var items = new System.Collections.Generic.List<OrderItem>();
-            foreach (var it in request.Items)
-            {
-                var p = await _productRepo.GetByIdAsync(it.ProductId, ct);
-                if (p == null) throw new KeyNotFoundException($"Sản phẩm {it.ProductId} không tồn tại");
-
-                var unitPrice = p.Discount.HasValue && p.Discount > 0
-                    ? Math.Round(p.Price * (1 - p.Discount.Value / 100m), 0)
-                    : p.Price;
-                var lineSubTotal = unitPrice * it.Quantity;
-
-                items.Add(new OrderItem
-                {
-                    ProductId       = p.Id,
-                    Quantity        = it.Quantity,
-                    UnitPrice       = unitPrice,
-                    DiscountPercent = p.Discount ?? 0,
-                    SubTotal        = lineSubTotal,
-                    Status          = "Pending",
-                });
-                subTotal += lineSubTotal;
-
-                // Auto-add gifts cho từng main product
-                var gifts = await _giftService.GetByProductIdAsync(p.Id, ct);
-                foreach (var g in gifts)
-                {
-                    var giftQty = g.Quantity * it.Quantity;
-                    items.Add(new OrderItem
-                    {
-                        ProductId       = g.GiftProductId,
-                        Quantity        = giftQty,
-                        UnitPrice       = g.GiftPrice,
-                        SubTotal        = g.GiftPrice * giftQty,
-                        DiscountPercent = 0,
-                        Status          = "Pending",
-                        Notes           = $"🎁 Quà tặng kèm SP #{p.Id} ({p.Name})"
-                                          + (string.IsNullOrWhiteSpace(g.Note) ? "" : $" · {g.Note}"),
-                    });
-                    subTotal += g.GiftPrice * giftQty;
-                }
-            }
-
-            // Lưu thông tin guest vào Notes dưới dạng JSON (để giữ schema, chưa cần migration)
+            // Thông tin liên hệ lưu trong Notes dạng JSON (giữ định dạng cũ: GUEST_INFO=...)
             var guestInfo = JsonSerializer.Serialize(new
             {
                 request.FullName,
@@ -92,31 +46,22 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
                 request.City,
             });
 
-            var order = new Order
+            var result = await _placement.PlaceAsync(new OrderPlacementRequest
             {
-                OrderNumber    = $"GUEST-{DateTime.UtcNow:yyyyMMddHHmmss}-{new Random().Next(1000, 9999)}",
                 UserId         = null,
-                OrderDate      = DateTime.UtcNow,
-                Status         = "Pending",
-                SubTotal       = subTotal,
-                DiscountAmount = 0,
-                DiscountCode   = request.DiscountCode,
-                TaxAmount      = 0,
-                ShippingFee    = 0,
-                TotalAmount    = subTotal,
+                FromCart       = false,
+                Lines          = request.Items
+                    .Select(i => new OrderPlacementLine { ProductId = i.ProductId, VariantId = i.VariantId, Quantity = i.Quantity })
+                    .ToList(),
+                PaymentMethod  = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "COD" : request.PaymentMethod,
                 ShippingMethod = request.ShippingMethod,
-                PaymentMethod  = request.PaymentMethod,
-                IsPaid         = false,
+                DiscountCode   = request.DiscountCode,
                 Notes          = $"GUEST_INFO={guestInfo}" +
                                  (string.IsNullOrWhiteSpace(request.Notes) ? "" : $" | {request.Notes}"),
-                CreatedAt      = DateTime.UtcNow,
-                CreatedBy      = "guest",
-            };
+                IdempotencyKey = request.IdempotencyKey,
+            }, ct);
 
-            foreach (var i in items) order.OrderItems.Add(i);
-
-            var created = await _orderRepo.CreateAsync(order, ct);
-            var full    = await _orderRepo.GetByIdAsync(created.Id, ct);
+            var full = await _orderRepo.GetByIdAsync(result.OrderId, ct);
             return _mapper.Map<OrderDto>(full);
         }
     }

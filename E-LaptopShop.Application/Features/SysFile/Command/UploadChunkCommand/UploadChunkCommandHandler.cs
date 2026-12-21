@@ -122,7 +122,7 @@ namespace E_LaptopShop.Application.Features.SysFile.Command.UploadChunkCommand
 
         private string DetermineFileType(string extension)
         {
-            if (new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" }.Contains(extension))
+            if (new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".avif", ".svg", ".ico" }.Contains(extension))
                 return "image";
             else if (new[] { ".mp4", ".avi", ".mov", ".wmv", ".flv", ".mkv" }.Contains(extension))
                 return "video";

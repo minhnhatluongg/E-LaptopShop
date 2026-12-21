@@ -33,6 +33,20 @@ namespace E_LaptopShop.Infra.Data.Configurations
 
             builder.HasIndex(i => i.ProductId).HasDatabaseName("IX_Inventories_ProductId");
 
+            // Một nguồn tồn cho mỗi đơn vị bán: một dòng cấp sản phẩm (VariantId NULL) hoặc một dòng cho mỗi biến thể.
+            builder.HasIndex(i => i.ProductId, "UX_Inventories_Product_NoVariant")
+                   .IsUnique()
+                   .HasFilter("[VariantId] IS NULL");
+            builder.HasIndex(i => i.VariantId, "UX_Inventories_Variant")
+                   .IsUnique()
+                   .HasFilter("[VariantId] IS NOT NULL");
+            builder.ToTable(t => t.HasCheckConstraint("CK_Inventories_CurrentStock_NonNegative", "[CurrentStock] >= 0"));
+            builder.HasOne(i => i.Variant)
+                   .WithMany(v => v.Inventories)
+                   .HasForeignKey(i => i.VariantId)
+                   .OnDelete(DeleteBehavior.Restrict)
+                   .HasConstraintName("FK_Inventories_ProductVariants");
+
             builder.HasOne(i => i.Product)
                    .WithMany(p => p.Inventories)
                    .HasForeignKey(i => i.ProductId)

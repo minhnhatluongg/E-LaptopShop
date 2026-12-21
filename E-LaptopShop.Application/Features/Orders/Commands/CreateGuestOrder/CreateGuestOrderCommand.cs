@@ -46,5 +46,9 @@ namespace E_LaptopShop.Application.Features.Orders.Commands.CreateGuestOrder
 
         [Required, MinLength(1)]
         public List<CreateOrderItemDto> Items { get; set; } = new();
+
+        /// <summary>Lấy từ header Idempotency-Key (controller gán), không nhận từ body.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? IdempotencyKey { get; set; }
     }
 }

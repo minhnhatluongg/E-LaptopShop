@@ -8,6 +8,8 @@ using E_LaptopShop.Helpers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using E_LaptopShop.Authorization;
+using E_LaptopShop.Domain.Constants;
 
 namespace E_LaptopShop.Controllers
 {
@@ -28,7 +30,7 @@ namespace E_LaptopShop.Controllers
         /// <param name="request">Filter, search, sort, and pagination parameters</param>
         /// <returns>Paginated inventory history records</returns>
         [HttpGet]
-        [AdminManagerOrWarehouse]
+        [HasPermission(Permissions.InventoryView)]
         [ProducesResponseType(typeof(ApiResponse<PagedResult<InventoryHistoryDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -53,7 +55,7 @@ namespace E_LaptopShop.Controllers
         /// <param name="pageSize">Page size (default: 10, max: 50)</param>
         /// <returns>Paginated inventory history for the product</returns>
         [HttpGet("product/{productId:int}")]
-        [AdminManagerOrWarehouse]
+        [HasPermission(Permissions.InventoryView)]
         [ProducesResponseType(typeof(ApiResponse<PagedResult<InventoryHistoryDto>>), StatusCodes.Status200OK)]
         public async Task<ActionResult<ApiResponse<PagedResult<InventoryHistoryDto>>>> GetProductHistory(
             int productId,
@@ -89,7 +91,7 @@ namespace E_LaptopShop.Controllers
         /// <param name="pageSize">Page size (default: 10, max: 50)</param>
         /// <returns>Paginated inventory history by transaction type</returns>
         [HttpGet("transaction/{transactionType}")]
-        [AdminManagerOrWarehouse]
+        [HasPermission(Permissions.InventoryView)]
         [ProducesResponseType(typeof(ApiResponse<PagedResult<InventoryHistoryDto>>), StatusCodes.Status200OK)]
         public async Task<ActionResult<ApiResponse<PagedResult<InventoryHistoryDto>>>> GetByTransactionType(
             string transactionType,
