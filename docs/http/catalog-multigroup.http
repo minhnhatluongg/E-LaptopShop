@@ -1,0 +1,245 @@
+### E-LaptopShop: catalog nhiều nhóm, giỏ có biến thể, đặt hàng
+### Dùng với VS / VS Code REST Client / Rider. Chỉ chạy vào API trỏ DB thử nghiệm.
+### Token: gọi "Đăng nhập" rồi dán accessToken vào @token (không commit token).
+
+@baseUrl = http://localhost:5299
+@token = paste-access-token-here
+@productId = 1
+@variantId = 1
+
+### Đăng nhập (lấy accessToken)
+POST {{baseUrl}}/api/v1/Auth/login
+Content-Type: application/json
+
+{ "email": "customer@example.com", "password": "..." }
+
+###############################################################################
+### CÔNG KHAI: danh sách / tìm kiếm (endpoint cũ, thêm tham số)
+###############################################################################
+
+### Bàn phím, tìm không dấu, phân trang. Không truyền group + isActive=true → mặc định laptop (màn cũ giữ nguyên)
+GET {{baseUrl}}/api/v1/Products/GetAllProducts?group=ban-phim&search=ban%20phim&pageNumber=1&pageSize=12&isActive=true
+
+### Tất cả nhóm, lọc giá bán cuối, đang giảm, còn hàng, sắp xếp ổn định
+GET {{baseUrl}}/api/v1/Products/GetAllProducts?group=all&finalPriceMin=500000&finalPriceMax=2000000&onSale=true&inStock=true&sortBy=finalPrice&isAscending=true&pageNumber=1&pageSize=12&isActive=true
+
+### Danh mục + danh mục con, thương hiệu, lọc thuộc tính (Option: slug; Number: khoảng; Boolean: true/false)
+GET {{baseUrl}}/api/v1/Products/GetAllProducts?categoryId=5&includeSubcategories=true&brandId=2&attr=switch:red,brown&attr=hot-swap:true&isActive=true
+
+### Chuột theo DPI
+GET {{baseUrl}}/api/v1/Products/GetAllProducts?group=chuot&attr=dpi:20000-30000&isActive=true
+
+### Chi tiết theo id / slug (có variants, variantAxes, specs, breadcrumb)
+GET {{baseUrl}}/api/v1/Products/GetProductById/{{productId}}
+
+###
+GET {{baseUrl}}/api/v1/ProductDetail/{{productId}}
+
+###
+GET {{baseUrl}}/api/v1/ProductDetail/by-slug/demo-ban-phim-co-gear-k1
+
+### Batch (giỏ khách): tối đa 100 id, giữ thứ tự, bỏ sản phẩm ẩn, kèm biến thể + giá cuối
+POST {{baseUrl}}/api/v1/Products/batch
+Content-Type: application/json
+
+{ "ids": [1, 2, 3] }
+
+###############################################################################
+### CÔNG KHAI: catalog mới
+###############################################################################
+
+### Nhóm sản phẩm (kèm số sản phẩm hiển thị)
+GET {{baseUrl}}/api/v1/Catalog/groups
+
+### Cây danh mục của một nhóm (bỏ group → tất cả nhóm)
+GET {{baseUrl}}/api/v1/Catalog/categories/tree?group=ban-phim
+
+### Bộ lọc theo nhóm (giá min/max, thương hiệu, thuộc tính lọc được + số lượng)
+GET {{baseUrl}}/api/v1/Catalog/filters?group=ban-phim&includeSubcategories=true
+
+### Tìm nhanh (gợi ý ô tìm kiếm)
+GET {{baseUrl}}/api/v1/Catalog/search/quick?q=ban%20phim&limit=8
+
+### Sản phẩm liên quan (cùng nhóm)
+GET {{baseUrl}}/api/v1/Catalog/products/{{productId}}/related?limit=8
+
+### So sánh tối đa 3, cùng nhóm (khác nhóm → 422 COMPARE_DIFFERENT_GROUPS)
+GET {{baseUrl}}/api/v1/Catalog/compare?ids=1,2,3
+
+### Trang chủ: banner, nhóm, nổi bật, giảm giá, bán chạy (source = bestseller | featured | newest)
+GET {{baseUrl}}/api/v1/Catalog/home?days=30&limit=8
+
+### Ảnh demo phục vụ từ API
+GET {{baseUrl}}/images/market/ban-phim-1.webp
+
+###############################################################################
+### GIỎ HÀNG (đăng nhập)
+###############################################################################
+
+### Thêm — body cũ vẫn chạy; sản phẩm nhiều biến thể không mặc định → 422 "Vui lòng chọn phiên bản"
+POST {{baseUrl}}/api/v1/ShoppingCart/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "productId": {{productId}}, "variantId": {{variantId}}, "quantity": 1 }
+
+### Xem giỏ (giá hiện tại, sku, variantName, isAvailable, availableQuantity, unavailableReason)
+GET {{baseUrl}}/api/v1/ShoppingCart
+Authorization: Bearer {{token}}
+
+### Gộp giỏ khách (localStorage) vào giỏ tài khoản sau khi đăng nhập — tối đa 100 dòng
+POST {{baseUrl}}/api/v1/ShoppingCart/merge
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+[
+  { "productId": 1, "variantId": null, "quantity": 1 },
+  { "productId": 2, "variantId": 5, "quantity": 2 }
+]
+
+###############################################################################
+### ĐẶT HÀNG (chỉ COD/ví nội bộ — không gọi cổng thanh toán)
+###############################################################################
+
+### Thành viên, từ giỏ. Idempotency-Key: gửi lại cùng key trả về đúng đơn cũ
+POST {{baseUrl}}/api/v1/Orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: 7f3c2a10-demo-0001
+
+{ "shippingAddressId": 1, "paymentMethod": "COD", "createFromCart": true }
+
+### Thành viên, chọn dòng cụ thể (customPrice bị bỏ qua — giá do server tính)
+POST {{baseUrl}}/api/v1/Orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: 7f3c2a10-demo-0002
+
+{
+  "shippingAddressId": 1, "paymentMethod": "COD", "createFromCart": false,
+  "items": [ { "productId": {{productId}}, "variantId": {{variantId}}, "quantity": 1 } ]
+}
+
+### Khách vãng lai
+POST {{baseUrl}}/api/v1/Orders/guest
+Content-Type: application/json
+Idempotency-Key: 7f3c2a10-demo-0003
+
+{
+  "fullName": "Khach Demo", "phone": "0900000000", "email": "khach.demo@example.com",
+  "address": "1 Duong Demo", "ward": "P1", "district": "Q1", "city": "HCM",
+  "paymentMethod": "COD",
+  "items": [ { "productId": {{productId}}, "variantId": {{variantId}}, "quantity": 1 } ]
+}
+
+### Hủy đơn của mình (Pending/Confirmed) — hoàn kho đúng một lần; gọi lại → 400
+POST {{baseUrl}}/api/v1/Orders/1/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "reason": "Đổi ý" }
+
+###############################################################################
+### QUẢN TRỊ (token admin; thiếu quyền → 403, chưa đăng nhập → 401)
+###############################################################################
+
+@adminToken = paste-admin-access-token-here
+@groupId = 5
+
+### Nhóm sản phẩm (gồm nhóm đang tắt)
+GET {{baseUrl}}/api/v1/admin/catalog/groups
+Authorization: Bearer {{adminToken}}
+
+### Tạo nhóm (code: a-z0-9-, không đổi được sau khi tạo)
+POST {{baseUrl}}/api/v1/admin/catalog/groups
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "code": "tai-nghe", "name": "Tai nghe", "icon": "headphones", "displayOrder": 6 }
+
+### Tắt / bật nhóm (tắt → mọi sản phẩm của nhóm bị ẩn phía công khai; không tắt được laptop)
+PATCH {{baseUrl}}/api/v1/admin/catalog/groups/{{groupId}}/deactivate
+Authorization: Bearer {{adminToken}}
+
+###
+PATCH {{baseUrl}}/api/v1/admin/catalog/groups/{{groupId}}/activate
+Authorization: Bearer {{adminToken}}
+
+### Bộ thuộc tính của nhóm (effective = đã gộp ghi đè theo danh mục)
+GET {{baseUrl}}/api/v1/admin/catalog/groups/{{groupId}}/attributes
+Authorization: Bearer {{adminToken}}
+
+### Thay bộ thuộc tính (một transaction)
+PUT {{baseUrl}}/api/v1/admin/catalog/groups/{{groupId}}/attributes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "attributeCode": "switch", "section": "Switch", "displayOrder": 1, "isRequired": true, "isFilterable": true,
+      "isComparable": true, "showOnCard": true, "isVariantOption": true, "displayTemplate": "{value} switch" },
+    { "attributeCode": "hot-swap", "section": "Switch", "displayOrder": 2, "isFilterable": true, "showOnCard": true,
+      "displayTemplate": "Hot swap" }
+  ]
+}
+
+### Thông số sản phẩm (validate theo bộ thuộc tính của nhóm; draft=true bỏ qua kiểm tra bắt buộc)
+PUT {{baseUrl}}/api/v1/admin/catalog/products/{{productId}}/specs?draft=false
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+[
+  { "attributeCode": "switch", "valueSlugs": ["red"] },
+  { "attributeCode": "hot-swap", "bool": true }
+]
+
+### Giá sản phẩm không biến thể
+PUT {{baseUrl}}/api/v1/admin/catalog/products/{{productId}}/pricing
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "listPrice": 21000000, "discountPercent": 10 }
+
+### Giá theo biến thể (price = giá bán cuối, compareAtPrice = giá niêm yết)
+PUT {{baseUrl}}/api/v1/admin/catalog/products/{{productId}}/pricing
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "variants": [ { "id": {{variantId}}, "price": 1190000, "compareAtPrice": 1490000 } ] }
+
+### Nổi bật (trang chủ)
+PATCH {{baseUrl}}/api/v1/admin/catalog/products/{{productId}}/featured
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "isFeatured": true }
+
+### Lịch sử giá
+GET {{baseUrl}}/api/v1/Products/GetPriceHistory/{{productId}}
+Authorization: Bearer {{adminToken}}
+
+### Tạo biến thể (stockQuantity = tồn đầu kỳ → dòng tồn biến thể + lịch sử)
+POST {{baseUrl}}/api/v1/products/{{productId}}/variants
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "sku": "KB-K1-RED", "name": "Red switch", "price": 1290000, "compareAtPrice": 1590000, "stockQuantity": 10,
+  "barcode": "8930000000999", "isDefault": true, "attributeValueIds": [1] }
+
+### Xóa biến thể (đã phát sinh giao dịch/tồn → chỉ ngừng bán)
+DELETE {{baseUrl}}/api/v1/variants/{{variantId}}
+Authorization: Bearer {{adminToken}}
+
+### Danh mục con theo nhóm (không truyền groupId → theo cha; con khác nhóm cha → 422)
+POST {{baseUrl}}/api/v1/Categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "requestDto": { "name": "Bàn phím cơ", "parentId": 20, "groupId": {{groupId}} } }
+
+### Điều chỉnh kho theo biến thể (lý do ≥ 5 ký tự)
+POST {{baseUrl}}/api/v1/inventory/products/{{productId}}/adjust
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "variantId": {{variantId}}, "mode": "delta", "quantity": 5, "reason": "Adjustment", "note": "Nhập bù kiểm kê" }
