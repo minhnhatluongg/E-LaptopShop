@@ -1,0 +1,216 @@
+[
+  {
+    "slug": "pc-1",
+    "name": "PC Gaming Nova G5 RGB",
+    "group": "pc",
+    "image": "/images/market/pc-1.webp",
+    "specs": [
+      "Core i5-12400F",
+      "RTX 4060",
+      "RAM 16GB",
+      "SSD 512GB"
+    ],
+    "price": 14990000,
+    "original": 17990000
+  },
+  {
+    "slug": "pc-2",
+    "name": "PC Gaming Frost White",
+    "group": "pc",
+    "image": "/images/market/pc-2.webp",
+    "specs": [
+      "Ryzen 5 7500F",
+      "RTX 4060 Ti",
+      "RAM 32GB",
+      "SSD 1TB"
+    ],
+    "price": 20990000,
+    "original": 23990000
+  },
+  {
+    "slug": "pc-3",
+    "name": "PC Gaming Ember Mini",
+    "group": "pc",
+    "image": "/images/market/pc-3.webp",
+    "specs": [
+      "Ryzen 5 5600",
+      "RX 6600",
+      "RAM 16GB",
+      "SSD 512GB"
+    ],
+    "price": 11990000,
+    "original": 13990000
+  },
+  {
+    "slug": "pc-4",
+    "name": "PC Gaming Aurora Pro",
+    "group": "pc",
+    "image": "/images/market/pc-4.webp",
+    "specs": [
+      "Core i7-14700F",
+      "RTX 4070",
+      "RAM 32GB",
+      "SSD 1TB"
+    ],
+    "price": 32990000,
+    "original": 37490000
+  },
+  {
+    "slug": "ghe-gaming-1",
+    "name": "Ghế gaming Racer R1",
+    "group": "ghe-gaming",
+    "image": "/images/market/ghe-gaming-1.webp",
+    "specs": [
+      "Da PU đen đỏ",
+      "Ngả 150°",
+      "Tải trọng 120kg"
+    ],
+    "price": 1990000,
+    "original": 2490000
+  },
+  {
+    "slug": "ghe-gaming-2",
+    "name": "Ghế gaming Cloud Ivory",
+    "group": "ghe-gaming",
+    "image": "/images/market/ghe-gaming-2.webp",
+    "specs": [
+      "Da PU màu kem",
+      "Gối tựa cổ",
+      "Tải trọng 130kg"
+    ],
+    "price": 2790000,
+    "original": 3390000
+  },
+  {
+    "slug": "ghe-gaming-3",
+    "name": "Ghế công thái học Air Mesh",
+    "group": "ghe-gaming",
+    "image": "/images/market/ghe-gaming-3.webp",
+    "specs": [
+      "Lưng lưới",
+      "Tay vịn 3D",
+      "Tải trọng 120kg"
+    ],
+    "price": 3190000,
+    "original": 3990000
+  },
+  {
+    "slug": "ghe-gaming-4",
+    "name": "Ghế gaming Blossom Pink",
+    "group": "ghe-gaming",
+    "image": "/images/market/ghe-gaming-4.webp",
+    "specs": [
+      "Da PU hồng trắng",
+      "Ngả 155°",
+      "Tải trọng 110kg"
+    ],
+    "price": 2290000,
+    "original": 2890000
+  },
+  {
+    "slug": "chuot-1",
+    "name": "Chuột gaming Pulse RGB",
+    "group": "chuot",
+    "image": "/images/market/chuot-1.webp",
+    "specs": [
+      "6 nút",
+      "12.000 DPI",
+      "Không dây 2.4GHz"
+    ],
+    "price": 490000,
+    "original": 690000
+  },
+  {
+    "slug": "chuot-2",
+    "name": "Chuột gaming Air Lite",
+    "group": "chuot",
+    "image": "/images/market/chuot-2.webp",
+    "specs": [
+      "58g",
+      "16.000 DPI",
+      "Không dây 2.4GHz"
+    ],
+    "price": 790000,
+    "original": 990000
+  },
+  {
+    "slug": "chuot-3",
+    "name": "Chuột không dây Ergo Pro",
+    "group": "chuot",
+    "image": "/images/market/chuot-3.webp",
+    "specs": [
+      "Cuộn ngang",
+      "8.000 DPI",
+      "Bluetooth"
+    ],
+    "price": 990000,
+    "original": 1290000
+  },
+  {
+    "slug": "chuot-4",
+    "name": "Chuột không dây Mellow",
+    "group": "chuot",
+    "image": "/images/market/chuot-4.webp",
+    "specs": [
+      "Silent click",
+      "1.600 DPI",
+      "Bluetooth"
+    ],
+    "price": 249000,
+    "original": 349000
+  },
+  {
+    "slug": "ban-phim-1",
+    "name": "Bàn phím cơ Spectrum 104",
+    "group": "ban-phim",
+    "image": "/images/market/ban-phim-1.webp",
+    "specs": [
+      "Full size",
+      "Red switch",
+      "LED RGB",
+      "USB"
+    ],
+    "price": 690000,
+    "original": 890000
+  },
+  {
+    "slug": "ban-phim-2",
+    "name": "Bàn phím cơ Ice Blue 75",
+    "group": "ban-phim",
+    "image": "/images/market/ban-phim-2.webp",
+    "specs": [
+      "Layout 75%",
+      "Hot swap",
+      "Bluetooth",
+      "USB-C"
+    ],
+    "price": 1190000,
+    "original": 1490000
+  },
+  {
+    "slug": "ban-phim-3",
+    "name": "Bàn phím cơ Carbon 68",
+    "group": "ban-phim",
+    "image": "/images/market/ban-phim-3.webp",
+    "specs": [
+      "68 phím",
+      "Yellow switch",
+      "USB-C"
+    ],
+    "price": 890000,
+    "original": 1190000
+  },
+  {
+    "slug": "ban-phim-4",
+    "name": "Bàn phím cơ Matcha 82",
+    "group": "ban-phim",
+    "image": "/images/market/ban-phim-4.webp",
+    "specs": [
+      "Núm xoay",
+      "Linear switch",
+      "Không dây 2.4GHz"
+    ],
+    "price": 1390000,
+    "original": 1690000
+  }
+]
