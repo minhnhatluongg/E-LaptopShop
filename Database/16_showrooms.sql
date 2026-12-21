@@ -31,7 +31,7 @@ BEGIN
     (
         N'Chi nhánh Quận 1',
         N'123 Nguyễn Văn A, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
-        '1900 5301',
+        '0798175906',
         'q1@laptopshop.vn',
         N'Thứ 2 – Chủ nhật: 8:00 – 22:00',
         NULL,   -- Cập nhật MapEmbedUrl từ admin sau

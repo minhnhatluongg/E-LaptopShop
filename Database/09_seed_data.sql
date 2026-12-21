@@ -39,13 +39,13 @@ GO
 IF NOT EXISTS (SELECT 1 FROM dbo.Categories)
 BEGIN
     SET IDENTITY_INSERT dbo.Categories ON;
-    INSERT INTO dbo.Categories (Id, Name, Slug, Description, IsActive, DisplayOrder) VALUES
-        (1, N'Ultrabook', N'ultrabook', N'Ultrabook laptops', 1, 1),
-        (2, N'Notebook', N'notebook', N'Notebook laptops', 1, 2),
-        (3, N'Netbook', N'netbook', N'Netbook laptops', 1, 3),
-        (4, N'Gaming', N'gaming', N'Gaming laptops', 1, 4),
-        (5, N'2 in 1 Convertible', N'2-in-1-convertible', N'2 in 1 Convertible laptops', 1, 5),
-        (6, N'Workstation', N'workstation', N'Workstation laptops', 1, 6);
+    INSERT INTO dbo.Categories (Id, Name, Slug, Description, IsActive, DisplayOrder, IsDeleted) VALUES
+        (1, N'Ultrabook', N'ultrabook', N'Ultrabook laptops', 1, 1, 0),
+        (2, N'Notebook', N'notebook', N'Notebook laptops', 1, 2, 0),
+        (3, N'Netbook', N'netbook', N'Netbook laptops', 1, 3, 0),
+        (4, N'Gaming', N'gaming', N'Gaming laptops', 1, 4, 0),
+        (5, N'2 in 1 Convertible', N'2-in-1-convertible', N'2 in 1 Convertible laptops', 1, 5, 0),
+        (6, N'Workstation', N'workstation', N'Workstation laptops', 1, 6, 0);
     SET IDENTITY_INSERT dbo.Categories OFF;
 END
 GO

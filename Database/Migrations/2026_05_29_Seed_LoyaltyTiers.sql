@@ -40,7 +40,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.Coupons WHERE Code = 'WELCOME10')
          StartsAt, EndsAt, IsActive, CreatedAt, CreatedBy)
     VALUES
         ('WELCOME10', N'Tặng 10% cho đơn đầu tiên (tối đa 500.000đ)',
-         'Percent', 10, 0, 500000, NULL, 1, 0,
+         'percent', 10, 0, 500000, NULL, 1, 0,   -- CouponService chỉ nhận 'percent' / 'fixed' (chữ thường)
          GETDATE(), DATEADD(YEAR, 1, GETDATE()), 1, GETDATE(), 'system');
 
 PRINT 'Seed Coupon WELCOME10 OK.';
